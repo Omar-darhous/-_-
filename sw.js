@@ -1,6 +1,6 @@
 const scope = self.registration.scope;
 const shellPrefix = 'sadaqah-shell-' + scope + '-';
-const shell = shellPrefix + 'development-11';
+const shell = shellPrefix + 'development-14';
 const mediaPrefix = 'sadaqah-media-' + scope + '-';
 const mediaCacheName = mediaPrefix + 'v1';
 
@@ -12,6 +12,7 @@ const assets = [
   'prayer.js',
   'extra-azkar.js',
   'offline-media.js',
+  'quran-uthmani-tanzil-v1.1-marks.LICENSE.txt',
   'style.css',
   'install.js',
   'manifest.webmanifest',
@@ -169,6 +170,7 @@ self.addEventListener('fetch', event => {
   if (method !== 'GET') return;
 
   if (knownShell.has(canonicalUrl)) {
+    if (event.request.cache === 'no-store' || url.searchParams.has('verify')) return;
     event.respondWith(
       caches.open(shell).then(async cache => (await cache.match(canonicalUrl)) || (await cache.match(event.request)) || fetch(event.request))
     );

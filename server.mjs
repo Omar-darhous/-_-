@@ -20,6 +20,8 @@ const allowed = new Set([
   'prayer.js',
   'extra-azkar.js',
   'offline-media.js',
+  'quran-uthmani-tanzil-v1.1-marks.json',
+  'quran-uthmani-tanzil-v1.1-marks.LICENSE.txt',
   'install.js',
   'sw.js',
   'manifest.webmanifest',

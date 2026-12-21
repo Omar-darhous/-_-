@@ -1,0 +1,21 @@
+Tanzil Quran Text (Uthmani, Version 1.1, marks=true)
+Copyright (C) 2007-2026 Tanzil Project
+License: Creative Commons Attribution 3.0 (CC BY 3.0)
+Official Source: https://tanzil.net/
+
+Quran Metadata (quran-data.xml, Version 1.0)
+Copyright (C) 2008-2009 Tanzil.info
+License: Creative Commons Attribution 3.0 (CC BY 3.0)
+Official Source: https://tanzil.net/docs/quran_metadata
+
+TERMS OF USE:
+- Permission is granted to copy and distribute verbatim copies of this text,
+  but CHANGING IT IS NOT ALLOWED.
+- This Quran text can be used in any website or application, provided that its
+  source (Tanzil Project) is clearly indicated, and a link is made to
+  https://tanzil.net to enable users to keep track of changes.
+- This copyright notice shall be included in all verbatim copies of the text,
+  and shall be reproduced appropriately in all files derived from or containing
+  substantial portion of this text.
+
+Updates: https://tanzil.net/updates/

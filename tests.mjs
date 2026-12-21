@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {stat, readFile} from 'node:fs/promises';
-import {normalize,validateQuran,names,azkar} from './data.js';
+import {createHash} from 'node:crypto';
+import {normalize,validateQuran,SURAH_AYAH_COUNTS,splitBismillahDisplay,resolveQuranDataset,sha256Hex,QURAN_DATASET_FILE,QURAN_DATASET_SHA256,names,duas,azkar} from './data.js';
 import {OFFLINE_MEDIA, TOTAL_MEDIA_BYTES, OFFLINE_LABELS, parseByteRange, formatBytesAr} from './offline-media.js';
 import {createAppServer} from './server.mjs';
 
@@ -79,4 +80,258 @@ test('HTTP server serves 200, 206 Partial Content, and 416 Range Not Satisfiable
   } finally {
     await new Promise(resolve => server.close(resolve));
   }
+});
+
+function makeValidQuranFixture() {
+  let globalAyah = 0;
+  return SURAH_AYAH_COUNTS.map((count, i) => ({
+    number: i + 1,
+    name: `سورة ${i + 1}`,
+    revelationType: i % 2 === 0 ? 'Meccan' : 'Medinan',
+    ayahs: Array.from({ length: count }, (_, j) => {
+      globalAyah++;
+      return {
+        numberInSurah: j + 1,
+        text: `آية ${j + 1}`,
+        page: Math.min(604, Math.max(1, Math.ceil((globalAyah * 604) / 6236))),
+        juz: Math.min(30, Math.max(1, Math.ceil((globalAyah * 30) / 6236)))
+      };
+    })
+  }));
+}
+
+test('validateQuran accepts valid 114-surah/6236-ayah dataset and rejects subtle structural faults', () => {
+  const valid = makeValidQuranFixture();
+  assert.equal(SURAH_AYAH_COUNTS.reduce((a, b) => a + b, 0), 6236);
+  assert.equal(validateQuran(valid), true);
+
+  // Shifted per-surah counts with unchanged total (6236)
+  const shifted = makeValidQuranFixture();
+  const moved = shifted[1].ayahs.pop();
+  moved.numberInSurah = 8;
+  moved.page = 1;
+  moved.juz = 1;
+  shifted[0].ayahs.push(moved);
+  assert.equal(validateQuran(shifted), false);
+
+  // Invalid page bounds and decreasing page progression
+  const badPageLow = makeValidQuranFixture();
+  badPageLow[0].ayahs[0].page = 0;
+  assert.equal(validateQuran(badPageLow), false);
+
+  const badPageHigh = makeValidQuranFixture();
+  badPageHigh[113].ayahs[5].page = 605;
+  assert.equal(validateQuran(badPageHigh), false);
+
+  const decreasingPage = makeValidQuranFixture();
+  decreasingPage[0].ayahs[1].page = 3;
+  decreasingPage[0].ayahs[2].page = 2;
+  assert.equal(validateQuran(decreasingPage), false);
+
+  // Invalid juz bounds and decreasing juz progression
+  const badJuz = makeValidQuranFixture();
+  badJuz[113].ayahs[5].juz = 31;
+  assert.equal(validateQuran(badJuz), false);
+
+  const decreasingJuz = makeValidQuranFixture();
+  decreasingJuz[10].ayahs[0].juz = 15;
+  decreasingJuz[10].ayahs[1].juz = 14;
+  assert.equal(validateQuran(decreasingJuz), false);
+
+  // Whitespace-only ayah text & missing surah name
+  const blankAyah = makeValidQuranFixture();
+  blankAyah[2].ayahs[0].text = '   \n\t ';
+  assert.equal(validateQuran(blankAyah), false);
+
+  const blankSurahName = makeValidQuranFixture();
+  blankSurahName[0].name = '  ';
+  assert.equal(validateQuran(blankSurahName), false);
+
+  // Throwing getter does not throw out of validateQuran
+  const hostile = [Object.defineProperty({}, 'number', { get() { throw new Error('boom'); } })];
+  assert.equal(validateQuran(hostile), false);
+});
+
+test('resolveQuranDataset verifies SHA-256, recovers from corrupted cache, handles quota errors and missing asset', async () => {
+  const valid = makeValidQuranFixture();
+  const validBytes = new TextEncoder().encode(JSON.stringify(valid));
+  const validSha = await sha256Hex(validBytes);
+
+  // Altered single-character payload must be rejected even if schema is valid
+  const altered = makeValidQuranFixture();
+  altered[0].ayahs[0].text = 'آية معدلة';
+  const alteredBytes = new TextEncoder().encode(JSON.stringify(altered));
+  await assert.rejects(
+    () => resolveQuranDataset({
+      readCache: async () => alteredBytes,
+      fetchBundled: async () => alteredBytes,
+      expectedSha256: validSha
+    }),
+    /تعذّر تحميل أو توثيق نص المصحف/
+  );
+
+  // Corrupted cache bypasses SW cache on bundled fetch and repairs cache
+  let bypassed = false;
+  let repaired = false;
+  const corruptedBytes = new TextEncoder().encode('{bad json');
+  const recovered = await resolveQuranDataset({
+    readCache: async () => corruptedBytes,
+    fetchBundled: async ({ bypassCache }) => {
+      bypassed = bypassCache;
+      return validBytes;
+    },
+    writeCache: async () => { repaired = true; },
+    expectedSha256: validSha
+  });
+  assert.equal(recovered.source, 'bundled');
+  assert.equal(recovered.persisted, true);
+  assert.equal(bypassed, true);
+  assert.equal(repaired, true);
+
+  // Storage quota failure preserves valid in-memory dataset without throwing
+  const quotaFail = await resolveQuranDataset({
+    readCache: async () => null,
+    fetchBundled: async () => validBytes,
+    writeCache: async () => { throw Object.assign(new Error('QuotaExceededError'), { name: 'QuotaExceededError' }); },
+    expectedSha256: validSha
+  });
+  assert.equal(quotaFail.source, 'bundled');
+  assert.equal(quotaFail.persisted, false);
+  assert.equal(quotaFail.chapters.length, 114);
+
+  // Missing bundled asset throws Arabic error; subsequent retry succeeds
+  await assert.rejects(
+    () => resolveQuranDataset({
+      readCache: async () => null,
+      fetchBundled: async () => null,
+      expectedSha256: validSha
+    }),
+    /تعذّر تحميل أو توثيق نص المصحف/
+  );
+  const retried = await resolveQuranDataset({
+    readCache: async () => null,
+    fetchBundled: async () => validBytes,
+    expectedSha256: validSha
+  });
+  assert.equal(retried.chapters.length, 114);
+});
+
+test('bundled Tanzil Quran dataset passes SHA-256, metadata boundaries, all 114 Bismillahs, and attribution checks', async () => {
+  const rawBytes = await readFile(QURAN_DATASET_FILE);
+  const actualSha = createHash('sha256').update(rawBytes).digest('hex');
+  assert.equal(actualSha, QURAN_DATASET_SHA256);
+  assert.equal(await sha256Hex(rawBytes), QURAN_DATASET_SHA256);
+
+  const chapters = JSON.parse(rawBytes.toString('utf8'));
+  assert.equal(validateQuran(chapters), true);
+
+  const pagesSeen = new Set();
+  const juzsSeen = new Set();
+  for (const s of chapters) {
+    for (const a of s.ayahs) {
+      pagesSeen.add(a.page);
+      juzsSeen.add(a.juz);
+    }
+    const opening = splitBismillahDisplay(s.ayahs[0].text, s.number, 1);
+    if (s.number === 1 || s.number === 9) {
+      assert.equal(opening.bismillah, null, `Surah ${s.number}:1 must not split Bismillah`);
+      assert.equal(opening.text, s.ayahs[0].text);
+    } else {
+      assert.ok(opening.bismillah, `Surah ${s.number}:1 must separate Bismillah`);
+      assert.ok(opening.text.length > 0 && !opening.text.startsWith('بِسْمِ') && !opening.text.startsWith('بِّسْمِ'));
+      if (s.number === 95 || s.number === 97) {
+        assert.ok(opening.bismillah.startsWith('بِّسْمِ'), `Surah ${s.number} must preserve shadda Bismillah`);
+      }
+    }
+  }
+  assert.equal(pagesSeen.size, 604);
+  assert.equal(juzsSeen.size, 30);
+
+  // Surah 27:30 preserved unchanged
+  const s27a30 = chapters[26].ayahs[29].text;
+  assert.deepEqual(splitBismillahDisplay(s27a30, 27, 30), { bismillah: null, text: s27a30 });
+
+  // License, attribution, and registration checks
+  const [buildSrc, serverSrc, swSrc, htmlSrc, licenseSrc] = await Promise.all([
+    readFile('build.mjs', 'utf8'),
+    readFile('server.mjs', 'utf8'),
+    readFile('sw.js', 'utf8'),
+    readFile('index.html', 'utf8'),
+    readFile('quran-uthmani-tanzil-v1.1-marks.LICENSE.txt', 'utf8')
+  ]);
+  assert.ok(buildSrc.includes('QURAN_DATASET_FILE') || buildSrc.includes(QURAN_DATASET_FILE));
+  assert.ok(serverSrc.includes(QURAN_DATASET_FILE));
+  assert.equal(swSrc.includes(QURAN_DATASET_FILE), false, 'SW shell must not duplicate 1.66MB Quran dataset');
+  assert.ok(swSrc.includes('quran-uthmani-tanzil-v1.1-marks.LICENSE.txt'));
+  assert.ok(htmlSrc.includes('https://tanzil.net'));
+  assert.ok(licenseSrc.includes('Tanzil Project') && licenseSrc.includes('Creative Commons Attribution 3.0'));
+
+  // Search compatibility with Tanzil surah names (with/without سورة prefix, tashkeel, Latin & Arabic digits)
+  const baqarah = chapters[1];
+  const matchesBaqarah = rawQuery => {
+    const q = normalize(rawQuery.trim());
+    return normalize('سورة ' + baqarah.name).includes(q) || String(baqarah.number) === q || Number(baqarah.number).toLocaleString('ar-EG') === q;
+  };
+  for (const term of ['البقرة', 'سورة البقرة', 'سُورَةُ البَقَرَةِ', '2', '٢']) {
+    assert.equal(matchesBaqarah(term), true, `Search term failed for Al-Baqarah: ${term}`);
+  }
+});
+
+test('splitBismillahDisplay handles 1:1, 2:1, 9:1, 27:30, 108:1, uncertain prefix, and immutability', () => {
+  // 1:1 preserved completely with BOM stripped for display only
+  const s1a1 = '\uFEFFبِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ';
+  const r1 = splitBismillahDisplay(s1a1, 1, 1);
+  assert.equal(r1.bismillah, null);
+  assert.equal(r1.text, 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ');
+  assert.equal(s1a1.startsWith('\uFEFF'), true);
+
+  // 2:1 separates recognized Bismillah prefix
+  const s2a1 = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ الٓمٓ';
+  const r2 = splitBismillahDisplay(s2a1, 2, 1);
+  assert.equal(r2.bismillah, 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ');
+  assert.equal(r2.text, 'الٓمٓ');
+
+  // 9:1 never adds or splits Bismillah
+  const s9a1 = 'بَرَآءَةٌۭ مِّنَ ٱللَّهِ';
+  assert.deepEqual(splitBismillahDisplay(s9a1, 9, 1), { bismillah: null, text: s9a1 });
+
+  // 27:30 preserved unchanged (ayahNumber !== 1)
+  const s27a30 = 'إِنَّهُۥ مِن سُلَيْمَٰنَ وَإِنَّهُۥ بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ';
+  assert.deepEqual(splitBismillahDisplay(s27a30, 27, 30), { bismillah: null, text: s27a30 });
+
+  // 108:1 separates recognized Bismillah prefix
+  const s108a1 = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ إِنَّآ أَعْطَيْنَٰكَ ٱلْكَوْثَرَ';
+  const r108 = splitBismillahDisplay(s108a1, 108, 1);
+  assert.equal(r108.bismillah, 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ');
+  assert.equal(r108.text, 'إِنَّآ أَعْطَيْنَٰكَ ٱلْكَوْثَرَ');
+
+  // Uncertain prefix preserved unchanged
+  const uncertain = 'بِسْمِ اللهِ الرَّحْمَٰنِ الرَّحِيمِ قُلْ';
+  assert.deepEqual(splitBismillahDisplay(uncertain, 112, 1), { bismillah: null, text: uncertain });
+});
+
+test('duas has 31 valid entries, approved citation corrections are applied, and family labels are unified', async () => {
+  assert.equal(duas.length, 31);
+  for (const d of duas) {
+    assert.ok(typeof d.text === 'string' && d.text.trim().length > 0);
+    assert.ok(typeof d.source === 'string' && d.source.trim().length > 0);
+    if (d.surah !== undefined) {
+      assert.ok(Number.isInteger(d.surah) && d.surah >= 1 && d.surah <= 114);
+      assert.ok(Number.isInteger(d.ayah) && d.ayah >= 1 && d.ayah <= SURAH_AYAH_COUNTS[d.surah - 1]);
+    }
+  }
+
+  const dailyGreat = azkar['أذكار يومية'].find(z => z.text === 'سُبْحَانَ اللَّهِ وَبِحَمْدِهِ، سُبْحَانَ اللَّهِ الْعَظِيمِ');
+  assert.ok(dailyGreat);
+  assert.ok(dailyGreat.source.includes('صحيح البخاري: ٧٥٦٣'));
+
+  const bedtime = azkar['قبل النوم'];
+  assert.equal(bedtime.find(z => z.text === 'بِاسْمِكَ اللَّهُمَّ أَمُوتُ وَأَحْيَا')?.source, 'صحيح البخاري: ٦٣٢٤');
+  assert.equal(bedtime.find(z => z.text === 'سُبْحَانَ اللَّهِ' && z.target === 33)?.source, 'صحيح البخاري: ٥٣٦١');
+  assert.equal(bedtime.find(z => z.text === 'الْحَمْدُ لِلَّهِ' && z.target === 33)?.source, 'صحيح البخاري: ٥٣٦١');
+  assert.equal(bedtime.find(z => z.text === 'اللَّهُ أَكْبَرُ' && z.target === 34)?.source, 'صحيح البخاري: ٥٣٦١');
+
+  const appSrc = await readFile('app.js', 'utf8');
+  assert.equal(appSrc.includes('الحج حسن الشافعي'), false);
+  assert.ok(appSrc.includes('الحاج حسن الشافعي'));
 });

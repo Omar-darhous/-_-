@@ -36,7 +36,83 @@ export const duas=[
 export const azkar={
 ...extraAzkar,
 'بعد الصلاة':[{text:'أَسْتَغْفِرُ اللَّهَ',target:3,source:'صحيح مسلم: ٥٩١'},{text:'اللَّهُمَّ أَنْتَ السَّلَامُ وَمِنْكَ السَّلَامُ، تَبَارَكْتَ يَا ذَا الْجَلَالِ وَالْإِكْرَامِ',target:1,source:'صحيح مسلم: ٥٩١'},{text:'سُبْحَانَ اللَّهِ',target:33,source:'صحيح مسلم: ٥٩٧'},{text:'الْحَمْدُ لِلَّهِ',target:33,source:'صحيح مسلم: ٥٩٧'},{text:'اللَّهُ أَكْبَرُ',target:33,source:'صحيح مسلم: ٥٩٧'},{text:'لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ',target:1,source:'صحيح مسلم: ٥٩٧ — تمام المائة'}],
-'أذكار يومية':[{text:'سُبْحَانَ اللَّهِ وَبِحَمْدِهِ',target:100,source:'صحيح البخاري: ٦٤٠٥'},{text:'سُبْحَانَ اللَّهِ وَبِحَمْدِهِ، سُبْحَانَ اللَّهِ الْعَظِيمِ',target:null,source:'صحيح البخاري: ٦٤٠٦ — دون عدد محدد هنا'}],
-'قبل النوم':[{text:'بِاسْمِكَ اللَّهُمَّ أَمُوتُ وَأَحْيَا',target:1,source:'صحيح البخاري: ٦٣٢٤'},{text:'سُبْحَانَ اللَّهِ',target:33,source:'صحيح البخاري: ٦٣١٨'},{text:'الْحَمْدُ لِلَّهِ',target:33,source:'صحيح البخاري: ٦٣١٨'},{text:'اللَّهُ أَكْبَرُ',target:34,source:'صحيح البخاري: ٦٣١٨'}]};
+'أذكار يومية':[{text:'سُبْحَانَ اللَّهِ وَبِحَمْدِهِ',target:100,source:'صحيح البخاري: ٦٤٠٥'},{text:'سُبْحَانَ اللَّهِ وَبِحَمْدِهِ، سُبْحَانَ اللَّهِ الْعَظِيمِ',target:null,source:'صحيح البخاري: ٧٥٦٣ — دون عدد محدد هنا'}],
+'قبل النوم':[{text:'بِاسْمِكَ اللَّهُمَّ أَمُوتُ وَأَحْيَا',target:1,source:'صحيح البخاري: ٦٣٢٤'},{text:'سُبْحَانَ اللَّهِ',target:33,source:'صحيح البخاري: ٥٣٦١'},{text:'الْحَمْدُ لِلَّهِ',target:33,source:'صحيح البخاري: ٥٣٦١'},{text:'اللَّهُ أَكْبَرُ',target:34,source:'صحيح البخاري: ٥٣٦١'}]};
+export const QURAN_DATASET_FILE='quran-uthmani-tanzil-v1.1-marks.json';
+export const QURAN_DATASET_SHA256='4e1939ed24ab3f1cdc920031eb0854e2db21593f914445ca934f2dcd22936640';
+export const SURAH_AYAH_COUNTS=[7,286,200,176,120,165,206,75,129,109,123,111,43,52,99,128,111,110,98,135,112,78,118,64,77,227,93,88,69,60,34,30,73,54,45,83,182,88,75,85,54,53,89,59,37,35,38,29,18,45,60,49,62,55,78,96,29,22,24,13,14,11,11,18,12,12,30,52,52,44,28,28,20,56,40,31,50,40,46,42,29,19,36,25,22,17,19,26,30,20,15,21,11,8,8,19,5,8,8,11,11,8,3,9,5,4,7,3,6,3,5,4,5,6];
 export function normalize(s){return s.normalize('NFKD').replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ـ/g,'');}
-export function validateQuran(data){return Array.isArray(data)&&data.length===114&&data.reduce((sum,s)=>sum+(s.ayahs?.length||0),0)===6236&&data.every((s,i)=>s.number===i+1&&s.ayahs.every((a,j)=>a.numberInSurah===j+1&&typeof a.text==='string'&&a.text.length>0));}
+export function validateQuran(data){
+  try{
+    if(!Array.isArray(data)||data.length!==114)return false;
+    let total=0,prevPage=1,prevJuz=1;
+    for(let i=0;i<114;i++){
+      const s=data[i];
+      if(!s||typeof s!=='object'||s.number!==i+1||typeof s.name!=='string'||!s.name.trim())return false;
+      if(!Array.isArray(s.ayahs)||s.ayahs.length!==SURAH_AYAH_COUNTS[i])return false;
+      for(let j=0;j<s.ayahs.length;j++){
+        const a=s.ayahs[j];
+        if(!a||typeof a!=='object'||a.numberInSurah!==j+1||typeof a.text!=='string'||!a.text.trim())return false;
+        if(!Number.isInteger(a.page)||a.page<1||a.page>604||a.page<prevPage)return false;
+        if(!Number.isInteger(a.juz)||a.juz<1||a.juz>30||a.juz<prevJuz)return false;
+        prevPage=a.page;prevJuz=a.juz;total++;
+      }
+    }
+    return total===6236;
+  }catch{return false;}
+}
+const BISMILLAH_PREFIX=/^(ب[\u0650\u0651]{1,2}سْمِ\s+[ٱا]لل[\u064E\u0651]{1,2}هِ\s+[ٱا]لر[\u064E\u0651]{1,2}حْمَٰ?نِ\s+[ٱا]لر[\u064E\u0651]{1,2}حِيمِ)\s+([\s\S]+)$/;
+export function splitBismillahDisplay(text,surahNumber,ayahNumber){
+  const display=typeof text==='string'?text.replace(/^\uFEFF/,''):'';
+  if(!display||surahNumber===1||surahNumber===9||ayahNumber!==1)return{bismillah:null,text:display};
+  const match=BISMILLAH_PREFIX.exec(display);
+  if(!match||!match[2].trim())return{bismillah:null,text:display};
+  return{bismillah:match[1],text:match[2]};
+}
+export async function sha256Hex(buffer){
+  const subtle=globalThis.crypto?.subtle;
+  if(!subtle)throw Object.assign(new Error('Web Crypto unavailable'),{code:'CRYPTO_UNAVAILABLE'});
+  const digest=await subtle.digest('SHA-256',buffer);
+  return Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
+}
+async function verifyQuranBytes(bytes,{expectedSha256=QURAN_DATASET_SHA256,verifyDigest=sha256Hex}={}){
+  if(!bytes||!bytes.byteLength)return null;
+  const hash=await verifyDigest(bytes);
+  if(hash!==expectedSha256)return null;
+  const parsed=JSON.parse(new TextDecoder().decode(bytes));
+  return validateQuran(parsed)?parsed:null;
+}
+export async function resolveQuranDataset({readCache,fetchBundled,writeCache,verifyDigest=sha256Hex,expectedSha256=QURAN_DATASET_SHA256,onStatus}={}){
+  if(!verifyDigest)throw Object.assign(new Error('Web Crypto unavailable'),{code:'CRYPTO_UNAVAILABLE'});
+  let cacheHadInvalid=false;
+  try{
+    const cachedBytes=await readCache?.();
+    if(cachedBytes&&cachedBytes.byteLength){
+      const chapters=await verifyQuranBytes(cachedBytes,{expectedSha256,verifyDigest});
+      if(chapters)return{chapters,source:'cache',persisted:true};
+      cacheHadInvalid=true;
+    }
+  }catch(error){
+    if(error?.code==='CRYPTO_UNAVAILABLE'){
+      throw Error('تعذّر التحقق الأمني من نص المصحف في هذا المتصفح. افتح التطبيق عبر HTTPS أو localhost ثم أعد المحاولة.');
+    }
+    cacheHadInvalid=true;
+  }
+  onStatus?.('جارٍ تجهيز المصحف الموثّق للقراءة دون إنترنت…');
+  for(const bypassCache of cacheHadInvalid?[true]:[false,true]){
+    try{
+      const bytes=await fetchBundled?.({bypassCache});
+      const chapters=await verifyQuranBytes(bytes,{expectedSha256,verifyDigest});
+      if(chapters){
+        let persisted=false;
+        try{await writeCache?.(bytes);persisted=true;}catch{}
+        return{chapters,source:'bundled',persisted};
+      }
+    }catch(error){
+      if(error?.code==='CRYPTO_UNAVAILABLE'){
+        throw Error('تعذّر التحقق الأمني من نص المصحف في هذا المتصفح. افتح التطبيق عبر HTTPS أو localhost ثم أعد المحاولة.');
+      }
+    }
+  }
+  throw Error('تعذّر تحميل أو توثيق نص المصحف. تحقّق من الاتصال وأعد المحاولة.');
+}
