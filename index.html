@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ar" dir="rtl" data-theme="dark">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#123e35"><meta name="description" content="القرآن الكريم وأذكار وأدعية — صدقة جارية على أرواح أحبتنا"><title>صدقة جارية | القرآن الكريم والأذكار</title><link rel="icon" href="icon.svg"><link rel="stylesheet" href="design-system.css"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="nav.css"><link rel="stylesheet" href="hero.css"><link rel="stylesheet" href="memorial.css"><link rel="stylesheet" href="media-cards.css"><link rel="stylesheet" href="player.css"><link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./icon-180.png"></head>
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#123e35"><meta name="description" content="القرآن الكريم وأذكار وأدعية — صدقة جارية على أرواح أحبتنا"><title>صدقة جارية | القرآن الكريم والأذكار</title><link rel="icon" href="icon.svg"><link rel="stylesheet" href="design-system.css"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="nav.css"><link rel="stylesheet" href="hero.css"><link rel="stylesheet" href="memorial.css"><link rel="stylesheet" href="media-cards.css"><link rel="stylesheet" href="player.css"><link rel="stylesheet" href="recitations.css"><link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./icon-180.png"></head>
 <body>
 <header class="site-header" id="site-header" data-scrolled="false">
   <div class="header-inner">
@@ -42,7 +42,37 @@
 <p id="reset-desc">هتبدأ عدّ جديد من الصفر.</p>
 <div><button id="cancel-reset" class="secondary" autofocus>إلغاء</button> <button id="accept-reset" class="primary">تصفير العداد</button></div>
 </dialog>
-<dialog id="install-help" aria-labelledby="install-title"><h2 id="install-title">تثبيت صدقة جارية</h2><p>على iPhone أو iPad افتح التطبيق في Safari، ثم اختر مشاركة ← إضافة إلى الشاشة الرئيسية.</p><p>على Android أو الكمبيوتر افتح قائمة Chrome أو Edge واختر تثبيت التطبيق إذا ظهر الخيار.</p><p id="offline-note">افتح المصحف مرة بالإنترنت لحفظ نصه على جهازك. التلاوة تحتاج إلى اتصال.</p><button class="primary" id="close-install">إغلاق</button></dialog><footer><p id="quran-offline" role="status"></p><button class="secondary" id="install-app">تثبيت التطبيق</button><span class="footer-mark">۞</span><strong>اللهم اجعل لهم من كل حرفٍ يُقرأ نورًا</strong><p>صدقة جارية على أرواح أحبتنا، نسأل الله أن يتقبلها ويرحمهم.</p><small>نص القرآن الكريم بالرسم العثماني من <a href="https://tanzil.net" target="_blank" rel="noopener">مشروع تنزيل (Tanzil Project)</a> · رخصة CC BY 3.0</small></footer>
+<dialog id="install-help" aria-labelledby="install-title"><h2 id="install-title">تثبيت صدقة جارية</h2><p>على iPhone أو iPad افتح التطبيق في Safari، ثم اختر مشاركة ← إضافة إلى الشاشة الرئيسية.</p><p>على Android أو الكمبيوتر افتح قائمة Chrome أو Edge واختر تثبيت التطبيق إذا ظهر الخيار.</p><p id="offline-note">افتح المصحف مرة بالإنترنت لحفظ نصه على جهازك. التلاوة تحتاج إلى اتصال.</p><button class="primary" id="close-install">إغلاق</button></dialog>
+<dialog id="remove-media-dialog" class="rec-dialog" aria-labelledby="remove-media-title" aria-describedby="remove-media-desc">
+  <h2 id="remove-media-title">إزالة التلاوة من الجهاز؟</h2>
+  <p id="remove-media-desc">ستحتاج إلى الاتصال بالإنترنت للاستماع إليها مرة أخرى ما لم تقم بتحميلها مجددًا.</p>
+  <p class="rec-dialog-note" id="remove-media-note" hidden></p>
+  <div class="rec-dialog-actions">
+    <button type="button" id="cancel-remove-media" class="secondary" autofocus>إلغاء</button>
+    <button type="button" id="confirm-remove-media" class="rec-danger-btn">إزالة التحميل</button>
+  </div>
+</dialog>
+<dialog id="share-dialog" class="rec-dialog rec-share-dialog" aria-labelledby="share-dialog-title">
+  <div class="rec-dialog-head">
+    <h2 id="share-dialog-title">مشاركة التلاوة</h2>
+    <button type="button" id="close-share-dialog" class="icon-button" aria-label="إغلاق نافذة المشاركة"><svg class="ds-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  </div>
+  <p class="rec-share-track" id="share-track-name"></p>
+  <label class="rec-share-ts-wrap" id="share-ts-wrap" hidden>
+    <input type="checkbox" id="share-with-ts">
+    <span id="share-ts-label">مشاركة من الوقت الحالي</span>
+  </label>
+  <div class="rec-share-actions">
+    <button type="button" class="rec-hero-cta" id="share-native-btn" hidden>مشاركة التلاوة</button>
+    <button type="button" class="secondary" id="share-copy-btn">نسخ الرابط</button>
+    <a class="rec-whatsapp-btn" id="share-whatsapp-link" target="_blank" rel="noopener">مشاركة عبر واتساب</a>
+  </div>
+  <div class="rec-manual-copy" id="share-manual-copy" hidden>
+    <label for="share-url-input">الرابط المباشر للتلاوة</label>
+    <input type="text" id="share-url-input" readonly dir="ltr">
+  </div>
+  <p class="rec-share-feedback" id="share-feedback" role="status" aria-live="polite"></p>
+</dialog><footer><p id="quran-offline" role="status"></p><button class="secondary" id="install-app">تثبيت التطبيق</button><span class="footer-mark">۞</span><strong>اللهم اجعل لهم من كل حرفٍ يُقرأ نورًا</strong><p>صدقة جارية على أرواح أحبتنا، نسأل الله أن يتقبلها ويرحمهم.</p><small>نص القرآن الكريم بالرسم العثماني من <a href="https://tanzil.net" target="_blank" rel="noopener">مشروع تنزيل (Tanzil Project)</a> · رخصة CC BY 3.0</small></footer>
 <section id="player" class="player" hidden aria-label="مشغل التلاوة"><div><strong id="audio-title"></strong><small>مشاري راشد العفاسي</small></div><audio id="audio" controls preload="none"></audio><button id="stop-audio" class="icon-button" type="button" aria-label="إغلاق التلاوة"><svg class="ds-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button><span id="audio-error" role="status"></span></section>
 <nav class="mobile-bottom-nav" id="mobile-bottom-nav" aria-label="التنقل السريع">
   <button type="button" data-page="home"><svg class="ds-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 10.5 12 3.5l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M9.5 20v-5.5h5V20"/></svg><span>الرئيسية</span></button>

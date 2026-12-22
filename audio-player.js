@@ -1,4 +1,5 @@
 import { iconSvg } from './icons.js';
+import { formatDurationAr } from './recitation-progress.js';
 
 export const PLAYBACK_SPEEDS = Object.freeze([0.75, 1, 1.25, 1.5, 1.75, 2]);
 
@@ -70,7 +71,7 @@ function saveVolume(v) {
   try { localStorage.setItem('ap-volume', String(v)); } catch {}
 }
 
-export function initAudioPlayer({ onStateChange } = {}) {
+export function initAudioPlayer({ onStateChange, onEnded, onProgress } = {}) {
   const playerRoot = document.querySelector('#player');
   const audio = document.querySelector('#audio');
   if (!playerRoot || !audio) {
@@ -82,6 +83,9 @@ export function initAudioPlayer({ onStateChange } = {}) {
   }
 
   let sourceToken = 0;
+  let pendingSeekTime = 0;
+  let pendingSeekToken = -1;
+  let lastSavedTimeMs = 0;
   let lastTriggerEl = null;
   let pushedSheetHistory = false;
   let speedMenuOpen = false;
@@ -271,6 +275,23 @@ export function initAudioPlayer({ onStateChange } = {}) {
     const miniFill = q('ap-mini-fill');
     if (miniFill) miniFill.style.width = `${pct}%`;
 
+    if (store.source && store.source.startsWith('./')) {
+      const file = store.source.slice(2);
+      const cardBar = document.querySelector(`[data-rec-progress="${file}"]`);
+      if (cardBar) cardBar.style.width = `${pct}%`;
+      const contPanel = document.getElementById('rec-continue-panel');
+      if (contPanel && !contPanel.hidden && contPanel.dataset.activeFile === file) {
+        const contBar = document.getElementById('rec-continue-fill');
+        if (contBar) contBar.style.width = `${pct}%`;
+        const contCur = document.getElementById('rec-continue-cur');
+        if (contCur) contCur.textContent = formatDurationAr(cur);
+        const contRem = document.getElementById('rec-continue-rem');
+        if (contRem && Number.isFinite(dur) && dur > 0) {
+          contRem.textContent = formatDurationAr(Math.max(0, dur - cur));
+        }
+      }
+    }
+
     for (const id of ['ap-buffered', 'ap-sheet-buffered']) {
       const el = q(id);
       if (el) el.style.width = `${buf}%`;
@@ -421,16 +442,23 @@ export function initAudioPlayer({ onStateChange } = {}) {
     renderTimeOnly();
   }
 
-  function playTrack(source, title, reciter) {
+  function playTrack(source, title, reciter, { initialTime = 0, forceRestart = false } = {}) {
     if (!source) return;
     const isSame = store.source === source;
+    const safeInitial = !forceRestart && Number.isFinite(initialTime) && initialTime > 0 ? initialTime : 0;
     if (!isSame) {
+      // Flush outgoing source progress before switching (never overwrite ended completion!)
+      if (store.source && Number.isFinite(audio.currentTime) && !audio.ended && store.state !== 'ended') {
+        onProgress?.({ source: store.source, currentTime: audio.currentTime, duration: store.duration, completed: false, reason: 'switch' });
+      }
       sourceToken += 1;
+      pendingSeekTime = safeInitial;
+      pendingSeekToken = safeInitial > 0 ? sourceToken : -1;
       store.source = source;
       store.title = title || '';
       store.reciter = reciter || '';
       store.kind = detectTrackKind(source, reciter);
-      store.currentTime = 0;
+      store.currentTime = safeInitial;
       store.duration = NaN;
       store.buffered = 0;
       store.error = '';
@@ -442,7 +470,27 @@ export function initAudioPlayer({ onStateChange } = {}) {
       store.title = title || store.title;
       store.reciter = reciter || store.reciter;
       store.error = '';
-      if (store.state === 'ended') audio.currentTime = 0;
+      if (forceRestart) {
+        pendingSeekTime = 0;
+        pendingSeekToken = -1;
+        if (Number.isFinite(audio.duration) && audio.duration > 0) {
+          audio.currentTime = 0;
+        }
+        store.currentTime = 0;
+      } else if (safeInitial > 0) {
+        if (Number.isFinite(audio.duration) && audio.duration > 0) {
+          audio.currentTime = clampTime(safeInitial, audio.duration);
+          store.currentTime = audio.currentTime;
+        } else {
+          pendingSeekTime = safeInitial;
+          pendingSeekToken = sourceToken;
+        }
+      } else if (store.state === 'ended') {
+        pendingSeekTime = 0;
+        pendingSeekToken = -1;
+        audio.currentTime = 0;
+        store.currentTime = 0;
+      }
       store.state = 'loading';
     }
     renderUI();
@@ -508,7 +556,12 @@ export function initAudioPlayer({ onStateChange } = {}) {
   }
 
   function stop() {
+    if (store.source && Number.isFinite(audio.currentTime) && !audio.ended) {
+      onProgress?.({ source: store.source, currentTime: audio.currentTime, duration: store.duration, completed: false, reason: 'stop' });
+    }
     sourceToken += 1;
+    pendingSeekTime = 0;
+    pendingSeekToken = -1;
     setSpeedMenu(false);
     if (store.expanded) setExpanded(false);
     audio.pause();
@@ -534,6 +587,13 @@ export function initAudioPlayer({ onStateChange } = {}) {
 
   audio.addEventListener('loadedmetadata', bindToken(() => {
     store.duration = Number.isFinite(audio.duration) ? audio.duration : NaN;
+    if (pendingSeekToken === sourceToken && pendingSeekTime > 0 && Number.isFinite(audio.duration) && audio.duration > 0) {
+      const target = clampTime(pendingSeekTime, audio.duration);
+      audio.currentTime = target;
+      store.currentTime = target;
+      pendingSeekTime = 0;
+      pendingSeekToken = -1;
+    }
     store.buffered = getBufferedPercent(audio);
     renderTimeOnly();
   }));
@@ -545,6 +605,16 @@ export function initAudioPlayer({ onStateChange } = {}) {
     store.currentTime = audio.currentTime;
     store.buffered = getBufferedPercent(audio);
     renderTimeOnly();
+    const now = Date.now();
+    if (!audio.paused && !audio.ended && now - lastSavedTimeMs >= 3000) {
+      lastSavedTimeMs = now;
+      onProgress?.({ source: store.source, currentTime: audio.currentTime, duration: store.duration, completed: false, reason: 'tick' });
+    }
+  }));
+  audio.addEventListener('seeked', bindToken(() => {
+    store.currentTime = audio.currentTime;
+    renderTimeOnly();
+    onProgress?.({ source: store.source, currentTime: audio.currentTime, duration: store.duration, completed: false, reason: 'seek' });
   }));
   audio.addEventListener('progress', bindToken(() => {
     store.buffered = getBufferedPercent(audio);
@@ -577,12 +647,15 @@ export function initAudioPlayer({ onStateChange } = {}) {
       store.state = 'paused';
       renderUI();
       emit();
+      onProgress?.({ source: store.source, currentTime: audio.currentTime, duration: store.duration, completed: false, reason: 'pause' });
     }
   }));
   audio.addEventListener('ended', bindToken(() => {
     store.state = 'ended';
     renderUI();
     emit();
+    onProgress?.({ source: store.source, currentTime: audio.duration || audio.currentTime, duration: store.duration, completed: true, reason: 'ended' });
+    onEnded?.({ source: store.source, title: store.title, reciter: store.reciter, kind: store.kind });
   }));
   audio.addEventListener('error', bindToken(() => {
     store.state = 'error';
@@ -716,6 +789,17 @@ export function initAudioPlayer({ onStateChange } = {}) {
   }, { passive: true });
   document.addEventListener('sadaqah:nav-sheet-open', () => {
     if (store.expanded) setExpanded(false);
+  });
+
+  window.addEventListener('pagehide', () => {
+    if (store.source && Number.isFinite(audio.currentTime) && !audio.ended) {
+      onProgress?.({ source: store.source, currentTime: audio.currentTime, duration: store.duration, completed: false, reason: 'pagehide' });
+    }
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && store.source && Number.isFinite(audio.currentTime) && !audio.ended) {
+      onProgress?.({ source: store.source, currentTime: audio.currentTime, duration: store.duration, completed: false, reason: 'hidden' });
+    }
   });
 
   return {

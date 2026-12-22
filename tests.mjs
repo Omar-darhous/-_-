@@ -5,8 +5,10 @@ import {createHash} from 'node:crypto';
 import {normalize,validateQuran,SURAH_AYAH_COUNTS,splitBismillahDisplay,resolveQuranDataset,sha256Hex,QURAN_DATASET_FILE,QURAN_DATASET_SHA256,names,duas,azkar} from './data.js';
 import {getSeasonalState, getCairoSunsetMs, applySeasonalTheme, SEASON_OVERRIDES, isHijriCalendarSupported} from './season.js';
 import {iconSvg, ICON_NAMES} from './icons.js';
-import {PLAYBACK_SPEEDS, formatTime, clampTime, getBufferedPercent, detectTrackKind, readSavedVolumeValue} from './audio-player.js';
-import {OFFLINE_MEDIA, TOTAL_MEDIA_BYTES, OFFLINE_LABELS, parseByteRange, formatBytesAr} from './offline-media.js';
+import {PLAYBACK_SPEEDS, formatTime, clampTime, getBufferedPercent, detectTrackKind, readSavedVolumeValue, initAudioPlayer} from './audio-player.js';
+import {PROGRESS_STORAGE_KEY, PLAYBACK_MODE_KEY, validateProgressEntry, loadProgressMap, saveProgressMap, loadPlaybackMode, savePlaybackMode, isResumableProgress, getMostRecentResumable, getNextContinuousReading, computeRemainingSec, formatDurationAr, shouldShowCompletedBadge} from './recitation-progress.js';
+import {OFFLINE_MEDIA, TOTAL_MEDIA_BYTES, OFFLINE_LABELS, parseByteRange, formatBytesAr, downloadSingleMediaFile, removeSingleMediaFile, validateDownloadResponse, isCompatibleMediaType} from './offline-media.js';
+import {normalizeValidTimestamp, parseRecitationHash, buildShareUrl, buildShareMessage, buildWhatsAppUrl} from './recitation-share.js';
 import {createAppServer} from './server.mjs';
 
 test('Arabic search ignores diacritics and alif variations',()=>assert.equal(normalize('ٱلْفَاتِحَة'),normalize('الفاتحة')));
@@ -560,6 +562,291 @@ test('Phase 02.6.2 custom audio player helpers, speeds, buffering, and asset wir
   assert.ok(playerCss.includes('direction: ltr') && playerCss.includes('prefers-reduced-motion'));
   assert.equal(apSrc.includes('<audio '), false, 'Must reuse single existing #audio element');
   assert.equal(appSrc.includes('<audio '), false, 'Must not add a second audio element in app.js');
+});
+
+test('Phase 02.6.3.2 recitations library metadata, durations, sync, and assets are valid', async () => {
+  const [appSrc, recCss, htmlSrc, buildSrc, serverSrc, swSrc] = await Promise.all([
+    readFile('app.js', 'utf8'),
+    readFile('recitations.css', 'utf8'),
+    readFile('index.html', 'utf8'),
+    readFile('build.mjs', 'utf8'),
+    readFile('server.mjs', 'utf8'),
+    readFile('sw.js', 'utf8')
+  ]);
+  for (const dur of ['533.24', '128.24', '82.30', '111.00']) {
+    assert.ok(appSrc.includes(`durationSec: ${dur}`), `Missing verified durationSec ${dur}`);
+  }
+  assert.ok(appSrc.includes('اللهم اغفر له وارحمه، واجعل القرآن نورًا له في قبره.'));
+  assert.ok(appSrc.includes('اقرأ أثناء الاستماع') && appSrc.includes('ابدأ الاستماع') && appSrc.includes('متاح بدون إنترنت'));
+  assert.ok(appSrc.includes('syncRecitationsLibrary') && appSrc.includes('syncRecitationsOffline'));
+  assert.equal(formatDurationAr(854.78), '١٤:١٥', 'Total duration must round to nearest second (854.78s -> 14:15)');
+  assert.ok(appSrc.includes('استمع مجددًا') && appSrc.includes('تشغيل التلاوة الأولى') && appSrc.includes('إيقاف مؤقت'));
+  assert.ok(htmlSrc.includes('recitations.css') && buildSrc.includes('recitations.css') && serverSrc.includes('recitations.css') && swSrc.includes('recitations.css'));
+  assert.ok(recCss.includes('.rec-hero') && recCss.includes('.rec-grid') && recCss.includes('prefers-reduced-motion'));
+});
+
+test('Phase 02.6.3.3 recitation progress, resume, modes, recovery, and ordering work reliably', async () => {
+  const store = new Map();
+  const mockStorage = {
+    getItem: k => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => { store.set(k, String(v)); },
+    removeItem: k => { store.delete(k); }
+  };
+
+  // Malformed JSON and invalid entries safely recover
+  mockStorage.setItem(PROGRESS_STORAGE_KEY, '{broken json');
+  assert.deepEqual(loadProgressMap(mockStorage), {});
+  mockStorage.setItem(PROGRESS_STORAGE_KEY, JSON.stringify({
+    good: { currentTime: 45.2, duration: 120, updatedAt: 1000, completed: false },
+    badNeg: { currentTime: -5, duration: 120, updatedAt: 1000, completed: false },
+    badNaN: { currentTime: 'x', duration: 120, updatedAt: 1000, completed: false }
+  }));
+  const loaded = loadProgressMap(mockStorage);
+  assert.deepEqual(Object.keys(loaded), ['good']);
+  assert.equal(loaded.good.currentTime, 45.2);
+
+  // Storage write failure does not throw
+  const failingStorage = { getItem: () => null, setItem: () => { throw new Error('QuotaExceededError'); } };
+  assert.equal(saveProgressMap(loaded, failingStorage), false);
+  assert.equal(savePlaybackMode('continuous', failingStorage), false);
+
+  // Trivial < 5s and completed entries are not resumable
+  assert.equal(isResumableProgress({ currentTime: 4.9, duration: 100, updatedAt: 1, completed: false }), false);
+  assert.equal(isResumableProgress({ currentTime: 5, duration: 100, updatedAt: 1, completed: false }), true);
+  assert.equal(isResumableProgress({ currentTime: 90, duration: 100, updatedAt: 1, completed: true }), false);
+  assert.equal(computeRemainingSec({ currentTime: 30, duration: 100 }), 70);
+
+  // Most recent resumable + continuous ordering stops after 4th recording
+  const readings = [
+    { id: 'fatihah-baqarah', durationSec: 533.24 },
+    { id: 'naml', durationSec: 128.24 },
+    { id: 'waqiah', durationSec: 82.30 },
+    { id: 'saffat-kawthar', durationSec: 111.00 }
+  ];
+  const map = {
+    'fatihah-baqarah': { currentTime: 60, duration: 533.24, updatedAt: 10, completed: false },
+    naml: { currentTime: 30, duration: 128.24, updatedAt: 50, completed: false },
+    waqiah: { currentTime: 82.3, duration: 82.3, updatedAt: 99, completed: true }
+  };
+  assert.equal(getMostRecentResumable(map, readings)?.reading.id, 'naml');
+  assert.equal(getNextContinuousReading('fatihah-baqarah', readings)?.id, 'naml');
+  assert.equal(getNextContinuousReading('waqiah', readings)?.id, 'saffat-kawthar');
+  assert.equal(getNextContinuousReading('saffat-kawthar', readings), null);
+
+  // Playback mode persistence & invalid fallback
+  assert.equal(loadPlaybackMode(mockStorage), 'normal');
+  assert.equal(savePlaybackMode('repeat', mockStorage), true);
+  assert.equal(loadPlaybackMode(mockStorage), 'repeat');
+  mockStorage.setItem(PLAYBACK_MODE_KEY, 'invalid-mode');
+  assert.equal(loadPlaybackMode(mockStorage), 'normal');
+
+  assert.equal(validateProgressEntry({ currentTime: 250, duration: 100, updatedAt: 1, completed: false })?.currentTime, 100);
+
+  const [buildSrc, serverSrc, swSrc] = await Promise.all([
+    readFile('build.mjs', 'utf8'),
+    readFile('server.mjs', 'utf8'),
+    readFile('sw.js', 'utf8')
+  ]);
+  for (const src of [buildSrc, serverSrc, swSrc]) {
+    assert.ok(src.includes('recitation-progress.js'), 'recitation-progress.js must be registered');
+  }
+  const [apSrc, appSrc] = await Promise.all([
+    readFile('audio-player.js', 'utf8'),
+    readFile('app.js', 'utf8')
+  ]);
+  assert.equal(apSrc.includes('arguments[3]'), false, 'Must use named forceRestart option, not arguments[3]');
+  assert.equal(apSrc.includes('forceRestart = false'), true, 'playTrack must accept named forceRestart option');
+  assert.equal(appSrc.includes('panel.outerHTML'), false, 'Continue panel must update in place to preserve focus');
+
+  // Shared Arabic duration formatting consistency
+  assert.equal(formatDurationAr(0), '٠:٠٠');
+  assert.equal(formatDurationAr(30), '٠:٣٠');
+  assert.equal(formatDurationAr(854.78), '١٤:١٥');
+  assert.equal(formatDurationAr(533.24), '٨:٥٣');
+
+  // Completed badge hidden during active replay without deleting completion history
+  const doneEntry = { currentTime: 82.3, duration: 82.3, updatedAt: 100, completed: true };
+  assert.equal(shouldShowCompletedBadge(doneEntry, 'idle', false), true);
+  assert.equal(shouldShowCompletedBadge(doneEntry, 'ended', true), true);
+  assert.equal(shouldShowCompletedBadge(doneEntry, 'playing', true), false);
+  assert.equal(shouldShowCompletedBadge(doneEntry, 'paused', true), false);
+  assert.equal(shouldShowCompletedBadge(doneEntry, 'loading', true), false);
+  assert.equal(shouldShowCompletedBadge(doneEntry, 'buffering', true), false);
+  assert.equal(shouldShowCompletedBadge({ ...doneEntry, completed: false }, 'idle', false), false);
+
+  // Missing-player fallback must NOT register lifecycle listeners referencing uninitialized store
+  const origDoc = globalThis.document;
+  const origWin = globalThis.window;
+  const registered = [];
+  globalThis.document = {
+    querySelector: () => null,
+    addEventListener: (type) => registered.push(`doc:${type}`)
+  };
+  globalThis.window = {
+    addEventListener: (type) => registered.push(`win:${type}`)
+  };
+  try {
+    const fallback = initAudioPlayer();
+    assert.deepEqual(registered, [], 'Fallback must not register lifecycle listeners');
+    assert.deepEqual(fallback.getState(), { state: 'idle', source: null });
+    assert.doesNotThrow(() => {
+      fallback.playTrack('./x.mp3', 't', 'r');
+      fallback.togglePlayPause();
+      fallback.seekBy(10);
+      fallback.setSpeed(1.5);
+      fallback.setExpanded(true);
+      fallback.retry();
+      fallback.stop();
+    });
+  } finally {
+    globalThis.document = origDoc;
+    globalThis.window = origWin;
+  }
+
+  // Verify exactly ONE pagehide and ONE visibilitychange listener exist in audio-player.js
+  assert.equal((apSrc.match(/addEventListener\('pagehide'/g) || []).length, 1, 'Expected exactly 1 pagehide listener');
+  assert.equal((apSrc.match(/addEventListener\('visibilitychange'/g) || []).length, 1, 'Expected exactly 1 visibilitychange listener');
+
+  // Verify everCompleted preservation when validating historical completion during unfinished replay
+  const replayEntry = validateProgressEntry({ currentTime: 18, duration: 82.3, updatedAt: 200, completed: false, everCompleted: true });
+  assert.equal(replayEntry?.completed, false);
+  assert.equal(replayEntry?.everCompleted, true);
+  assert.equal(isResumableProgress(replayEntry), true);
+  assert.equal(shouldShowCompletedBadge(replayEntry, 'playing', true), false);
+
+  // Exact 4-step explicit restart history regression sequence (with save & reload)
+  const stepMap = {};
+  const applyProgress = (id, cur, dur, completed) => {
+    const prev = stepMap[id];
+    if (completed) {
+      stepMap[id] = { currentTime: dur, duration: dur, updatedAt: 100, completed: true, everCompleted: true };
+    } else if (cur >= 5) {
+      const next = { currentTime: cur, duration: dur, updatedAt: 200, completed: false };
+      if (prev?.completed || prev?.everCompleted) next.everCompleted = true;
+      stepMap[id] = next;
+    }
+  };
+  const applyRestart = (id, fallbackDur) => {
+    const prev = stepMap[id];
+    if (prev?.completed || prev?.everCompleted) {
+      stepMap[id] = { currentTime: 0, duration: prev.duration > 0 ? prev.duration : fallbackDur, updatedAt: 300, completed: false, everCompleted: true };
+    } else {
+      delete stepMap[id];
+    }
+  };
+  // 1. Complete recording
+  applyProgress('waqiah', 82.3, 82.3, true);
+  assert.equal(stepMap.waqiah.everCompleted, true);
+  // 2. Replay for 18s
+  applyProgress('waqiah', 18, 82.3, false);
+  assert.equal(stepMap.waqiah.everCompleted, true);
+  // 3. Explicit restart (save + reload)
+  applyRestart('waqiah', 82.3);
+  saveProgressMap(stepMap, mockStorage);
+  const reloadedAfterRestart = loadProgressMap(mockStorage).waqiah;
+  assert.equal(reloadedAfterRestart.currentTime, 0);
+  assert.equal(reloadedAfterRestart.duration, 82.3);
+  assert.equal(reloadedAfterRestart.completed, false);
+  assert.equal(reloadedAfterRestart.everCompleted, true);
+  assert.equal(isResumableProgress(reloadedAfterRestart), false);
+  // 4. Play for 10s (save + reload)
+  applyProgress('waqiah', 10, 82.3, false);
+  saveProgressMap(stepMap, mockStorage);
+  const reloadedAfter10s = loadProgressMap(mockStorage).waqiah;
+  assert.equal(reloadedAfter10s.currentTime, 10);
+  assert.equal(reloadedAfter10s.completed, false);
+  assert.equal(reloadedAfter10s.everCompleted, true);
+  assert.equal(isResumableProgress(reloadedAfter10s), true);
+});
+
+test('Phase 02.6.3.4 deep links, share URLs, WhatsApp encoding, and individual download allowlist work cleanly', async () => {
+  const readings = [
+    { id: 'fatihah-baqarah', surah: 2, durationSec: 533.24, title: 'سورة الفاتحة ثم سورة البقرة' },
+    { id: 'naml', surah: 27, durationSec: 128.24, title: 'سورة النمل' },
+    { id: 'waqiah', surah: 56, durationSec: 82.30, title: 'سورة الواقعة' },
+    { id: 'saffat-kawthar', surah: 37, durationSec: 111.00, title: 'سورة الصافات ثم سورة الكوثر' }
+  ];
+
+  // Valid deep links & timestamps
+  const p1 = parseRecitationHash('#recitations?track=waqiah&t=30', readings);
+  assert.equal(p1.trackId, 'waqiah');
+  assert.equal(p1.timestampSec, 30);
+  assert.equal(p1.invalid, false);
+
+  // Unknown ID & invalid timestamps rejected
+  assert.equal(parseRecitationHash('#recitations?track=unknown', readings).invalid, true);
+  assert.equal(parseRecitationHash('#recitations?track=evil.mp3', readings).reading, null);
+  assert.equal(parseRecitationHash('#recitations?track=waqiah&t=-5', readings).timestampSec, null);
+  assert.equal(parseRecitationHash('#recitations?track=waqiah&t=9999', readings).timestampSec, null);
+  assert.equal(parseRecitationHash('#recitations?track=waqiah&t=abc', readings).timestampSec, null);
+
+  // Passage routes preserved
+  const passage = parseRecitationHash('#recitations/56', readings);
+  assert.equal(passage.page, 'recitations');
+  assert.equal(passage.surah, 56);
+
+  // Share URL strips dev season preview & unrelated query params
+  const cleanUrl = buildShareUrl(readings[2], 30, 'https://example.org/app/?season=ramadan&foo=bar#recitations');
+  assert.equal(cleanUrl, 'https://example.org/app/#recitations?track=waqiah&t=30');
+  assert.equal(cleanUrl.includes('season='), false);
+
+  // Dynamic Arabic message & WhatsApp URL encoding
+  const msg = buildShareMessage(readings[2]);
+  assert.ok(msg.includes('سورة الواقعة') && msg.includes('الحاج حسن الشافعي'));
+  const wa = buildWhatsAppUrl(readings[2], cleanUrl);
+  assert.ok(wa.startsWith('https://wa.me/?text=') && wa.includes(encodeURIComponent(cleanUrl)));
+
+  // Individual download/remove reject unknown filenames
+  assert.equal((await downloadSingleMediaFile('evil.mp3')).ok, false);
+  assert.equal((await removeSingleMediaFile('evil.mp3')).ok, false);
+
+  // Asset registration
+  const [buildSrc, serverSrc, swSrc] = await Promise.all([
+    readFile('build.mjs', 'utf8'),
+    readFile('server.mjs', 'utf8'),
+    readFile('sw.js', 'utf8')
+  ]);
+  for (const src of [buildSrc, serverSrc, swSrc]) {
+    assert.ok(src.includes('recitation-share.js'), 'recitation-share.js must be registered');
+  }
+
+  // Strict media response validation (reject 206, Content-Range, HTML, JSON, size mismatch)
+  const waqiah = OFFLINE_MEDIA.find(m => m.file === 'grandfather-waqiah.m4a');
+  const makeResp = (status, headers) => ({ status, headers: new Headers(headers) });
+  assert.equal(validateDownloadResponse(makeResp(200, { 'Content-Type': 'audio/mp4', 'Content-Length': String(waqiah.bytes) }), waqiah).ok, true);
+  assert.equal(validateDownloadResponse(makeResp(206, { 'Content-Type': 'audio/mp4', 'Content-Length': String(waqiah.bytes) }), waqiah).ok, false);
+  assert.equal(validateDownloadResponse(makeResp(200, { 'Content-Type': 'audio/mp4', 'Content-Range': 'bytes 0-10/100', 'Content-Length': String(waqiah.bytes) }), waqiah).ok, false);
+  assert.equal(validateDownloadResponse(makeResp(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Length': String(waqiah.bytes) }), waqiah).ok, false);
+  assert.equal(validateDownloadResponse(makeResp(200, { 'Content-Type': 'application/json', 'Content-Length': String(waqiah.bytes) }), waqiah).ok, false);
+  assert.equal(validateDownloadResponse(makeResp(200, { 'Content-Type': 'audio/mp4', 'Content-Length': '1234' }), waqiah).ok, false);
+  assert.equal(isCompatibleMediaType('audio/x-m4a', waqiah), true);
+  assert.equal(isCompatibleMediaType('text/html', waqiah), false);
+
+  // Timestamp round-trip consistency: buildShareUrl -> parseRecitationHash
+  const base = 'https://example.org/app/?season=ramadan#recitations';
+  assert.equal(normalizeValidTimestamp(0, 111), 0);
+  assert.equal(normalizeValidTimestamp(1, 111), 1);
+  assert.equal(normalizeValidTimestamp(110, 111), 110);
+  assert.equal(normalizeValidTimestamp(111, 111), null);
+  assert.equal(normalizeValidTimestamp(112, 111), null);
+  assert.equal(normalizeValidTimestamp(82, 82.30), 82);
+  assert.equal(normalizeValidTimestamp(-1, 111), null);
+  assert.equal(normalizeValidTimestamp(NaN, 111), null);
+  assert.equal(normalizeValidTimestamp(Infinity, 111), null);
+  assert.equal(normalizeValidTimestamp('abc', 111), null);
+  assert.equal(normalizeValidTimestamp('12.5', 111), null);
+  assert.equal(normalizeValidTimestamp('', 111), null);
+
+  // buildShareUrl omits invalid t=111 on 111s recording and keeps t=110
+  const url110 = buildShareUrl(readings[3], 110, base);
+  assert.equal(parseRecitationHash(new URL(url110).hash, readings).timestampSec, 110);
+  const url111 = buildShareUrl(readings[3], 111, base);
+  assert.equal(url111.includes('t='), false);
+  assert.equal(parseRecitationHash(new URL(url111).hash, readings).timestampSec, null);
+  const url82 = buildShareUrl(readings[2], 82.9, base);
+  assert.equal(parseRecitationHash(new URL(url82).hash, readings).timestampSec, 82);
+  const url0 = buildShareUrl(readings[2], 0, base);
+  assert.equal(parseRecitationHash(new URL(url0).hash, readings).timestampSec, 0);
 });
 
 test('splitBismillahDisplay handles 1:1, 2:1, 9:1, 27:30, 108:1, uncertain prefix, and immutability', () => {

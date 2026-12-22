@@ -1,6 +1,6 @@
 const scope = self.registration.scope;
 const shellPrefix = 'sadaqah-shell-' + scope + '-';
-const shell = shellPrefix + 'development-25';
+const shell = shellPrefix + 'development-35';
 const mediaPrefix = 'sadaqah-media-' + scope + '-';
 const mediaCacheName = mediaPrefix + 'v1';
 
@@ -9,6 +9,8 @@ const assets = [
   'index.html',
   'app.js',
   'audio-player.js',
+  'recitation-progress.js',
+  'recitation-share.js',
   'data.js',
   'prayer.js',
   'extra-azkar.js',
@@ -25,6 +27,7 @@ const assets = [
   'memorial.css',
   'media-cards.css',
   'player.css',
+  'recitations.css',
   'install.js',
   'manifest.webmanifest',
   'icon.svg',

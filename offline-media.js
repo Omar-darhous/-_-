@@ -147,6 +147,7 @@ const state = {
   totalFiles: OFFLINE_MEDIA.length,
   currentFileTitle: '',
   filesStatus: Object.fromEntries(OFFLINE_MEDIA.map(item => [item.file, false])),
+  fileOps: Object.fromEntries(OFFLINE_MEDIA.map(item => [item.file, { status: 'idle', percent: 0, receivedBytes: 0, error: '' }])),
   message: '',
   warning: '',
   storageAvailable: true,
@@ -154,6 +155,7 @@ const state = {
 };
 
 let activeDownload = null;
+const activeSingleDownloads = new Map();
 
 function emit() {
   const snapshot = getOfflineMediaState();
@@ -163,9 +165,14 @@ function emit() {
 }
 
 export function getOfflineMediaState() {
+  const fileOpsCopy = {};
+  for (const [file, op] of Object.entries(state.fileOps)) {
+    fileOpsCopy[file] = { ...op };
+  }
   return {
     ...state,
     filesStatus: { ...state.filesStatus },
+    fileOps: fileOpsCopy,
     percent: state.totalBytes > 0 ? Math.min(100, Math.round((state.downloadedBytes / state.totalBytes) * 100)) : 0
   };
 }
@@ -282,16 +289,38 @@ async function checkAvailableQuota(neededBytes) {
   return { ok: true };
 }
 
+export function isCompatibleMediaType(contentType, item) {
+  const raw = String(contentType || '').split(';')[0].trim().toLowerCase();
+  if (!raw) return true;
+  if (raw.includes('html') || raw.includes('json') || raw.startsWith('text/') || raw.startsWith('image/')) {
+    return false;
+  }
+  if (raw === 'application/octet-stream') return true;
+  const expected = String(item?.type || '').toLowerCase();
+  if (raw === expected) return true;
+  if (item?.file?.endsWith('.mp3')) return raw === 'audio/mpeg' || raw === 'audio/mp3' || raw === 'audio/x-mpeg';
+  if (item?.file?.endsWith('.m4a')) return raw === 'audio/mp4' || raw === 'audio/x-m4a' || raw === 'audio/m4a' || raw === 'audio/aac';
+  if (item?.file?.endsWith('.mp4')) return raw === 'video/mp4';
+  return false;
+}
+
+export function validateDownloadResponse(response, item) {
+  if (!response) return { ok: false, code: 'NETWORK', reason: 'Empty response' };
+  if (response.status !== 200) return { ok: false, code: 'PARTIAL_OR_HTTP', reason: `HTTP ${response.status}` };
+  if (response.headers?.get?.('Content-Range')) return { ok: false, code: 'UNEXPECTED_RANGE', reason: 'Unexpected Content-Range' };
+  const ct = response.headers?.get?.('Content-Type') || '';
+  if (!isCompatibleMediaType(ct, item)) return { ok: false, code: 'INVALID_MIME', reason: `Invalid MIME: ${ct}` };
+  const expectedFromServer = Number(response.headers?.get?.('Content-Length') || 0);
+  if (expectedFromServer && expectedFromServer !== item.bytes) return { ok: false, code: 'SIZE_MISMATCH', reason: 'Size mismatch' };
+  return { ok: true };
+}
+
 async function downloadSingleFile(cache, item, scope, onChunk) {
   const url = getFileUrl(item.file, scope);
   const response = await fetch(url, { cache: 'no-store' });
-  if (!response.ok) {
-    throw Object.assign(new Error(`HTTP ${response.status}`), { code: 'NETWORK' });
-  }
-
-  const expectedFromServer = Number(response.headers.get('Content-Length') || 0);
-  if (expectedFromServer && expectedFromServer !== item.bytes) {
-    throw Object.assign(new Error('Size mismatch'), { code: 'INCOMPLETE' });
+  const check = validateDownloadResponse(response, item);
+  if (!check.ok) {
+    throw Object.assign(new Error(check.reason), { code: check.code });
   }
 
   let blob;
@@ -436,18 +465,57 @@ export function startOfflineMediaDownload() {
 
     try {
       for (const item of missing) {
+        // Recheck completeness in case an individual download finished while queued
+        const already = await isCachedComplete(cache, item, scope);
+        if (already.ok) {
+          state.filesStatus[item.file] = true;
+          state.fileOps[item.file] = { status: 'ready', percent: 100, receivedBytes: item.bytes, error: '' };
+          recomputeAggregates();
+          completedBytesSoFar = state.downloadedBytes;
+          emit();
+          continue;
+        }
+
+        // Reuse in-flight individual download instead of issuing a second network request
+        if (activeSingleDownloads.has(item.file)) {
+          state.currentFileTitle = item.title;
+          emit();
+          const res = await activeSingleDownloads.get(item.file);
+          if (!res?.ok) throw Object.assign(new Error('Individual download failed'), { code: 'NETWORK' });
+          recomputeAggregates();
+          completedBytesSoFar = state.downloadedBytes;
+          emit();
+          continue;
+        }
+
         state.currentFileTitle = item.title;
+        state.fileOps[item.file] = { status: 'downloading', percent: 0, receivedBytes: 0, error: '' };
         emit();
 
-        await downloadSingleFile(cache, item, scope, fileReceived => {
-          state.downloadedBytes = Math.min(TOTAL_MEDIA_BYTES, completedBytesSoFar + fileReceived);
-          emit();
+        const fileJob = (async () => {
+          try {
+            await downloadSingleFile(cache, item, scope, fileReceived => {
+              const pct = item.bytes > 0 ? Math.min(99, Math.round((fileReceived / item.bytes) * 100)) : null;
+              state.fileOps[item.file] = { status: 'downloading', percent: pct, receivedBytes: fileReceived, error: '' };
+              state.downloadedBytes = Math.min(TOTAL_MEDIA_BYTES, completedBytesSoFar + fileReceived);
+              emit();
+            });
+            state.filesStatus[item.file] = true;
+            state.fileOps[item.file] = { status: 'ready', percent: 100, receivedBytes: item.bytes, error: '' };
+            return { ok: true };
+          } catch (err) {
+            state.fileOps[item.file] = { status: 'error', percent: 0, receivedBytes: 0, error: 'تعذّر إكمال التحميل. تحقّق من الاتصال وأعد المحاولة.' };
+            throw err;
+          }
+        })().finally(() => {
+          activeSingleDownloads.delete(item.file);
         });
 
-        completedBytesSoFar += item.bytes;
-        state.filesStatus[item.file] = true;
-        state.completedFiles++;
-        state.downloadedBytes = completedBytesSoFar;
+        activeSingleDownloads.set(item.file, fileJob);
+        await fileJob;
+
+        recomputeAggregates();
+        completedBytesSoFar = state.downloadedBytes;
         emit();
       }
     } catch (error) {
@@ -499,4 +567,147 @@ export function startOfflineMediaDownload() {
   });
 
   return activeDownload;
+}
+
+function recomputeAggregates() {
+  let savedBytes = 0;
+  let savedCount = 0;
+  for (const item of OFFLINE_MEDIA) {
+    if (state.filesStatus[item.file]) {
+      savedBytes += item.bytes;
+      savedCount++;
+    }
+  }
+  state.downloadedBytes = savedBytes;
+  state.completedFiles = savedCount;
+  if (savedCount === OFFLINE_MEDIA.length) {
+    state.status = 'ready';
+    state.message = OFFLINE_LABELS.success;
+    state.warning = '';
+    writeDownloadedFlag(true);
+  } else if (!activeDownload && activeSingleDownloads.size === 0) {
+    state.status = 'needsDownload';
+    state.message = '';
+    if (savedCount < OFFLINE_MEDIA.length) writeDownloadedFlag(false);
+  }
+}
+
+export function downloadSingleMediaFile(filename) {
+  const item = OFFLINE_MEDIA.find(entry => entry.file === filename);
+  if (!item) {
+    return Promise.resolve({ ok: false, error: 'الملف المطلوب غير معروف.' });
+  }
+  if (activeSingleDownloads.has(filename)) {
+    return activeSingleDownloads.get(filename);
+  }
+  if (activeDownload) {
+    return activeDownload.then(() => ({ ok: Boolean(state.filesStatus[filename]) }));
+  }
+
+  const job = (async () => {
+    if (typeof window === 'undefined' || !('caches' in window)) {
+      state.storageAvailable = false;
+      state.fileOps[filename] = { status: 'error', percent: 0, receivedBytes: 0, error: 'مساحة التخزين غير متاحة في هذا المتصفح.' };
+      emit();
+      return { ok: false, error: state.fileOps[filename].error };
+    }
+
+    const scope = getMediaScope();
+    let cache;
+    try {
+      cache = await caches.open(getMediaCacheName(scope));
+    } catch {
+      state.storageAvailable = false;
+      state.fileOps[filename] = { status: 'error', percent: 0, receivedBytes: 0, error: 'تعذّر الوصول إلى مساحة التخزين.' };
+      emit();
+      return { ok: false, error: state.fileOps[filename].error };
+    }
+
+    const existing = await isCachedComplete(cache, item, scope);
+    if (existing.ok) {
+      state.filesStatus[filename] = true;
+      state.fileOps[filename] = { status: 'ready', percent: 100, receivedBytes: item.bytes, error: '' };
+      recomputeAggregates();
+      emit();
+      return { ok: true, alreadyCached: true };
+    }
+
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      state.fileOps[filename] = { status: 'error', percent: 0, receivedBytes: 0, error: 'لا يوجد اتصال بالإنترنت حاليًا.' };
+      emit();
+      return { ok: false, error: state.fileOps[filename].error };
+    }
+
+    const quotaCheck = await checkAvailableQuota(item.bytes);
+    if (!quotaCheck.ok) {
+      state.fileOps[filename] = { status: 'error', percent: 0, receivedBytes: 0, error: 'المساحة المتاحة غير كافية لتحميل هذه التلاوة.' };
+      emit();
+      return { ok: false, error: state.fileOps[filename].error };
+    }
+
+    await ensureServiceWorkerReady();
+    state.fileOps[filename] = { status: 'downloading', percent: 0, receivedBytes: 0, error: '' };
+    emit();
+
+    let lastEmitMs = 0;
+    try {
+      await downloadSingleFile(cache, item, scope, received => {
+        const pct = item.bytes > 0 ? Math.min(99, Math.round((received / item.bytes) * 100)) : null;
+        state.fileOps[filename] = { status: 'downloading', percent: pct, receivedBytes: received, error: '' };
+        const now = Date.now();
+        if (now - lastEmitMs >= 120) {
+          lastEmitMs = now;
+          emit();
+        }
+      });
+      state.filesStatus[filename] = true;
+      state.fileOps[filename] = { status: 'ready', percent: 100, receivedBytes: item.bytes, error: '' };
+      recomputeAggregates();
+      emit();
+      return { ok: true };
+    } catch (error) {
+      const isQuota = error?.name === 'QuotaExceededError';
+      const msg = isQuota
+        ? 'امتلأت مساحة التخزين المتاحة على الجهاز.'
+        : 'تعذّر إكمال التحميل. تحقّق من الاتصال وأعد المحاولة.';
+      state.fileOps[filename] = { status: 'error', percent: 0, receivedBytes: 0, error: msg };
+      recomputeAggregates();
+      emit();
+      return { ok: false, error: msg };
+    }
+  })().finally(() => {
+    activeSingleDownloads.delete(filename);
+  });
+
+  activeSingleDownloads.set(filename, job);
+  return job;
+}
+
+export async function removeSingleMediaFile(filename) {
+  const item = OFFLINE_MEDIA.find(entry => entry.file === filename);
+  if (!item) return { ok: false, error: 'الملف المطلوب غير معروف.' };
+  if (activeSingleDownloads.has(filename) || activeDownload) {
+    return { ok: false, error: 'لا يمكن إزالة الملف أثناء التحميل.' };
+  }
+  if (typeof window === 'undefined' || !('caches' in window)) {
+    return { ok: false, error: 'مساحة التخزين غير متاحة.' };
+  }
+
+  state.fileOps[filename] = { status: 'removing', percent: 0, receivedBytes: 0, error: '' };
+  emit();
+
+  try {
+    const scope = getMediaScope();
+    const cache = await caches.open(getMediaCacheName(scope));
+    await cache.delete(getFileUrl(filename, scope), { ignoreVary: true });
+    state.filesStatus[filename] = false;
+    state.fileOps[filename] = { status: 'idle', percent: 0, receivedBytes: 0, error: '' };
+    recomputeAggregates();
+    emit();
+    return { ok: true };
+  } catch {
+    state.fileOps[filename] = { status: 'error', percent: 0, receivedBytes: 0, error: 'تعذّرت إزالة الملف من الجهاز.' };
+    emit();
+    return { ok: false, error: 'تعذّرت إزالة الملف من الجهاز.' };
+  }
 }

@@ -3,11 +3,13 @@ function duaCards(items) {
 }
 import {prayerView, bindPrayer, qiblaView, bindQibla} from './prayer.js';
 import {names,duas,azkar,normalize,splitBismillahDisplay,resolveQuranDataset,QURAN_DATASET_FILE} from './data.js';
-import {OFFLINE_MEDIA, OFFLINE_LABELS, formatBytesAr, getOfflineMediaState, subscribeOfflineMedia, refreshOfflineMediaStatus, startOfflineMediaDownload} from './offline-media.js';
+import {OFFLINE_MEDIA, OFFLINE_LABELS, formatBytesAr, getOfflineMediaState, subscribeOfflineMedia, refreshOfflineMediaStatus, startOfflineMediaDownload, downloadSingleMediaFile, removeSingleMediaFile} from './offline-media.js';
 import {initSeasonalTheme, setSeasonPreview, isDevPreviewAllowed} from './season.js';
 import {initNavigation} from './nav.js';
 import {iconSvg} from './icons.js';
 import {initAudioPlayer} from './audio-player.js';
+import {PLAYBACK_MODES, loadProgressMap, saveProgressMap, loadPlaybackMode, savePlaybackMode, isResumableProgress, getMostRecentResumable, getNextContinuousReading, computeRemainingSec, formatDurationAr, shouldShowCompletedBadge} from './recitation-progress.js';
+import {normalizeValidTimestamp, parseRecitationHash, buildShareUrl, buildShareMessage, buildWhatsAppUrl} from './recitation-share.js';
 const $=s=>document.querySelector(s),num=n=>Number(n).toLocaleString('ar-EG'),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const read=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d;}catch{return d;}};
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true;}catch{return false;}};
@@ -27,21 +29,527 @@ $('#theme').onclick=()=>{const t=document.documentElement.dataset.theme==='dark'
 function toast(s){$('#toast').textContent=s;$('#toast').classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('#toast').classList.remove('show'),3000);}
 const icons={book:'▤',azkar:'☼',dua:'♡',tasbih:'◉'};
 const familyReadings = [
-  {surah: 2, first: 1, last: 28, title: 'سورة الفاتحة ثم سورة البقرة', description: 'الفاتحة ثم سورة البقرة من الآية ١ إلى الآية ٢٨', file: 'grandfather-recitation.mp3'},
-  {surah: 27, first: 61, last: 66, title: 'سورة النمل', description: 'من الآية ٦١ إلى الآية ٦٦', file: 'grandfather-naml.mp3'},
-  {surah: 56, first: 83, last: 96, title: 'سورة الواقعة', description: 'من الآية ٨٣ إلى آخر السورة · ١:٢٢', file: 'grandfather-waqiah.m4a'},
-  {surah: 37, first: 99, last: 109, title: 'سورة الصافات ثم سورة الكوثر', description: 'الصافات من الآية ٩٩ إلى الآية ١٠٩ ثم الكوثر كاملة · ١:٥١', file: 'grandfather-saffat.m4a'}
+  {id: 'fatihah-baqarah', surah: 2, first: 1, last: 28, title: 'سورة الفاتحة ثم سورة البقرة', description: 'الفاتحة ثم سورة البقرة من الآية ١ إلى الآية ٢٨', durationSec: 533.24, file: 'grandfather-recitation.mp3'},
+  {id: 'naml', surah: 27, first: 61, last: 66, title: 'سورة النمل', description: 'من الآية ٦١ إلى الآية ٦٦', durationSec: 128.24, file: 'grandfather-naml.mp3'},
+  {id: 'waqiah', surah: 56, first: 83, last: 96, title: 'سورة الواقعة', description: 'من الآية ٨٣ إلى آخر السورة', durationSec: 82.30, file: 'grandfather-waqiah.m4a'},
+  {id: 'saffat-kawthar', surah: 37, first: 99, last: 109, title: 'سورة الصافات ثم سورة الكوثر', description: 'الصافات من الآية ٩٩ إلى الآية ١٠٩ ثم الكوثر كاملة', durationSec: 111.00, file: 'grandfather-saffat.m4a'}
 ];
+
+function getTotalRecitationsDurationSec() {
+  return familyReadings.reduce((sum, r) => sum + (Number(r.durationSec) || 0), 0);
+}
 
 function familyPlayer(reading) {
   return `<p>${reading.description}</p><button class="secondary" data-recording="${reading.file}" data-title="${reading.title}">استمع بصوت جدي ▷</button>`;
 }
 
-function familyReadingsPage() {
-  return heading('تلاوات جدي', 'تلاوات بصوت الحاج حسن الشافعي، رحمه الله.') + familyReadings.map(reading =>
-    `<section class="content-card"><h2>${reading.title}</h2>${familyPlayer(reading)}<a class="text-link" href="#recitations/${reading.surah}">اقرأ في المصحف</a></section>`
-  ).join('');
+let progressMap = loadProgressMap();
+let playbackMode = loadPlaybackMode();
+
+function readingBySource(source) {
+  if (!source || !source.startsWith('./')) return null;
+  const file = source.slice(2);
+  return familyReadings.find(r => r.file === file) || null;
 }
+
+function handleRecitationProgress({ source, currentTime, duration, completed }) {
+  const reading = readingBySource(source);
+  if (!reading) return;
+  const dur = Number.isFinite(duration) && duration > 0 ? duration : reading.durationSec;
+  const prev = progressMap[reading.id];
+  if (completed) {
+    progressMap[reading.id] = { currentTime: dur, duration: dur, updatedAt: Date.now(), completed: true, everCompleted: true };
+    saveProgressMap(progressMap);
+    syncRecitationsProgressUI();
+    return;
+  }
+  if (!Number.isFinite(currentTime) || currentTime < 5) return;
+  const next = { currentTime, duration: dur, updatedAt: Date.now(), completed: false };
+  if (prev?.completed || prev?.everCompleted) next.everCompleted = true;
+  progressMap[reading.id] = next;
+  saveProgressMap(progressMap);
+  syncRecitationsProgressUI();
+}
+
+function handleRecitationEnded({ source }) {
+  const reading = readingBySource(source);
+  if (!reading) return;
+  if (playbackMode === 'repeat') {
+    playTrack('./' + reading.file, reading.title, 'بصوت جدي', { initialTime: 0, forceRestart: true });
+    return;
+  }
+  if (playbackMode === 'continuous') {
+    const next = getNextContinuousReading(reading.id, familyReadings);
+    if (next) {
+      playTrack('./' + next.file, next.title, 'بصوت جدي', { initialTime: 0, forceRestart: true });
+    }
+  }
+}
+
+function playReadingWithResume(reading, { restart = false } = {}) {
+  if (!reading) return;
+  const saved = progressMap[reading.id];
+  const initialTime = (!restart && isResumableProgress(saved, reading.durationSec)) ? saved.currentTime : 0;
+  if (restart) {
+    const prev = progressMap[reading.id];
+    if (prev?.completed || prev?.everCompleted) {
+      progressMap[reading.id] = {
+        currentTime: 0,
+        duration: prev?.duration > 0 ? prev.duration : reading.durationSec,
+        updatedAt: Date.now(),
+        completed: false,
+        everCompleted: true
+      };
+    } else {
+      delete progressMap[reading.id];
+    }
+    saveProgressMap(progressMap);
+    syncRecitationsProgressUI();
+  }
+  playTrack('./' + reading.file, reading.title, 'بصوت جدي', { initialTime, forceRestart: restart });
+}
+
+function continuePanelHtml() {
+  return `<section class="rec-continue" id="rec-continue-panel" aria-label="أكمل الاستماع" data-active-file="" hidden>
+    <div class="rec-continue-info">
+      <span class="rec-continue-eyebrow">أكمل الاستماع</span>
+      <h2 class="rec-continue-title" id="rec-continue-title"></h2>
+      <span class="rec-continue-meta" id="rec-continue-meta"><span id="rec-continue-cur" dir="ltr">0:00</span> من <span id="rec-continue-dur" dir="ltr">0:00</span> · متبقي <span id="rec-continue-rem" dir="ltr">0:00</span></span>
+      <div class="rec-continue-progress" aria-hidden="true"><div class="rec-continue-progress-fill" id="rec-continue-fill"></div></div>
+    </div>
+    <div class="rec-continue-actions">
+      <button type="button" class="rec-hero-cta" id="rec-continue-btn" data-continue-id="">${MEDIA_PLAY_ICON}<span>متابعة الاستماع</span></button>
+      <button type="button" class="rec-btn-restart" id="rec-continue-restart" data-restart-id="">البدء من البداية</button>
+    </div>
+  </section>`;
+}
+
+function syncRecitationsProgressUI(snapshot = null) {
+  const panel = $('#rec-continue-panel');
+  if (panel) {
+    const recent = getMostRecentResumable(progressMap, familyReadings);
+    if (!recent) {
+      panel.hidden = true;
+      panel.dataset.activeFile = '';
+    } else {
+      const { reading, entry } = recent;
+      const activeSrc = snapshot?.source || playing;
+      const activeState = snapshot?.state || homePlaybackState || 'idle';
+      const isActive = activeSrc === './' + reading.file && activeState !== 'idle';
+      const dur = (isActive && Number.isFinite(snapshot?.duration) && snapshot.duration > 0)
+        ? snapshot.duration
+        : (entry.duration > 0 ? entry.duration : reading.durationSec);
+      const cur = isActive && Number.isFinite(snapshot?.currentTime)
+        ? snapshot.currentTime
+        : entry.currentTime;
+      const pct = dur > 0 ? Math.max(0, Math.min(100, (cur / dur) * 100)) : 0;
+
+      panel.hidden = false;
+      panel.dataset.activeFile = reading.file;
+      const tEl = $('#rec-continue-title');
+      if (tEl && tEl.textContent !== reading.title) tEl.textContent = reading.title;
+      const curEl = $('#rec-continue-cur');
+      if (curEl) curEl.textContent = formatDurationAr(cur);
+      const durEl = $('#rec-continue-dur');
+      if (durEl) durEl.textContent = formatDurationAr(dur);
+      const remEl = $('#rec-continue-rem');
+      if (remEl) remEl.textContent = formatDurationAr(Math.max(0, Math.round(dur - cur)));
+      const fill = $('#rec-continue-fill');
+      if (fill) fill.style.width = `${pct}%`;
+
+      const contBtn = $('#rec-continue-btn');
+      if (contBtn) {
+        contBtn.dataset.continueId = reading.id;
+        let label = 'متابعة الاستماع';
+        let icon = MEDIA_PLAY_ICON;
+        if (isActive) {
+          if (activeState === 'playing') { label = 'إيقاف مؤقت'; icon = MEDIA_PAUSE_ICON; }
+          else if (activeState === 'loading' || activeState === 'buffering') { label = 'جارٍ التحميل'; icon = MEDIA_SPINNER_ICON; }
+          else if (activeState === 'error') { label = 'إعادة المحاولة'; }
+        }
+        const nextHtml = `${icon}<span>${label}</span>`;
+        if (contBtn.dataset.btnState !== `${label}`) {
+          contBtn.dataset.btnState = label;
+          contBtn.innerHTML = nextHtml;
+        }
+        contBtn.setAttribute('aria-label', `${label}: ${reading.title}`);
+      }
+      const rstBtn = $('#rec-continue-restart');
+      if (rstBtn) {
+        rstBtn.dataset.restartId = reading.id;
+        rstBtn.setAttribute('aria-label', `البدء من البداية: ${reading.title}`);
+      }
+    }
+  }
+  document.querySelectorAll('.rec-card[data-rec-id]').forEach(card => {
+    const id = card.dataset.recId;
+    const reading = familyReadings.find(r => r.id === id);
+    if (!reading) return;
+    const entry = progressMap[id];
+    const resumable = isResumableProgress(entry, reading.durationSec);
+    const doneBadge = card.querySelector('[data-rec-completed]');
+    const isActiveSource = (snapshot?.source || playing) === './' + reading.file;
+    const activeState = snapshot?.state || homePlaybackState || 'idle';
+    if (doneBadge) doneBadge.hidden = !shouldShowCompletedBadge(entry, activeState, isActiveSource);
+    const remEl = card.querySelector('[data-rec-remaining]');
+    if (remEl) {
+      remEl.textContent = resumable
+        ? `متبقي ${formatDurationAr(computeRemainingSec(entry, reading.durationSec))}`
+        : '';
+    }
+    const rstBtn = card.querySelector('[data-rec-restart]');
+    if (rstBtn) rstBtn.hidden = !resumable;
+    if (playing !== './' + reading.file) {
+      const bar = card.querySelector('[data-rec-progress]');
+      if (bar) {
+        const dur = entry?.duration > 0 ? entry.duration : reading.durationSec;
+        const pct = resumable && dur > 0 ? Math.min(100, (entry.currentTime / dur) * 100) : 0;
+        bar.style.width = `${pct}%`;
+      }
+    }
+  });
+}
+
+function familyReadingsPage() {
+  const totalSec = getTotalRecitationsDurationSec();
+  const offlineState = getOfflineMediaState();
+  const cardsHtml = familyReadings.map((reading, i) => {
+    const isCached = Boolean(offlineState.filesStatus?.[reading.file]);
+    const entry = progressMap[reading.id];
+    const resumable = isResumableProgress(entry, reading.durationSec);
+    const dur = entry?.duration > 0 ? entry.duration : reading.durationSec;
+    const pct = resumable && dur > 0 ? Math.min(100, (entry.currentTime / dur) * 100) : 0;
+    const seq = String(i + 1).padStart(2, '0').replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
+    return `<article class="rec-card" data-rec-file="${esc(reading.file)}" data-rec-id="${esc(reading.id)}" data-playback="idle" aria-labelledby="rec-title-${esc(reading.id)}">
+      <div class="rec-card-top">
+        <span class="rec-num" aria-hidden="true">${seq}</span>
+        <div class="rec-badges">
+          <span class="rec-duration" dir="ltr">${esc(formatDurationAr(reading.durationSec))}</span>
+          <span class="rec-completed-badge" data-rec-completed="${esc(reading.file)}" ${entry?.completed ? '' : 'hidden'}>مكتملة</span>
+          <span class="rec-offline-badge" data-rec-offline="${esc(reading.file)}" ${isCached ? '' : 'hidden'}>متاح بدون إنترنت</span>
+        </div>
+      </div>
+      <h2 id="rec-title-${esc(reading.id)}" class="rec-card-title">${esc(reading.title)}</h2>
+      <p class="rec-card-desc">${esc(reading.description)}</p>
+      <div class="rec-play-row">
+        <button type="button" class="rec-play-btn" data-rec-toggle="${esc(reading.file)}" data-title="${esc(reading.title)}" aria-label="${resumable ? 'متابعة الاستماع' : 'تشغيل'} ${esc(reading.title)}" aria-pressed="false">${MEDIA_PLAY_ICON}${MEDIA_PAUSE_ICON}${MEDIA_SPINNER_ICON}</button>
+        <div class="rec-waveform" aria-hidden="true">${MEDIA_WAVEFORM_SVG}</div>
+      </div>
+      <div class="rec-status-row"><span data-rec-status="${esc(reading.file)}" role="status" aria-live="polite"></span><span class="rec-remaining" data-rec-remaining="${esc(reading.file)}">${resumable ? 'متبقي ' + esc(formatDurationAr(computeRemainingSec(entry, reading.durationSec))) : ''}</span></div>
+      <div class="rec-progress" aria-hidden="true"><div class="rec-progress-fill" data-rec-progress="${esc(reading.file)}" style="width:${pct}%"></div></div>
+      <div class="rec-card-foot">
+        <div class="rec-foot-top">
+          <a class="rec-read-link" href="#recitations/${reading.surah}">${iconSvg('mushaf')}<span>اقرأ أثناء الاستماع</span></a>
+          <button type="button" class="rec-card-restart" data-rec-restart="${esc(reading.id)}" ${resumable ? '' : 'hidden'}>البدء من البداية</button>
+        </div>
+        <div class="rec-card-actions">
+          <button type="button" class="rec-action-btn rec-dl-btn" data-rec-dl="${esc(reading.file)}" data-dl-state="${isCached ? 'ready' : 'idle'}">${iconSvg(isCached ? 'checkCircle' : 'download')}<span>${isCached ? 'إزالة التحميل' : 'تحميل للاستماع بدون إنترنت'}</span></button>
+          <button type="button" class="rec-action-btn rec-share-btn" data-rec-share="${esc(reading.id)}" aria-label="مشاركة ${esc(reading.title)}">${iconSvg('share')}<span>مشاركة</span></button>
+        </div>
+        <p class="rec-dl-feedback" data-rec-dl-err="${esc(reading.file)}" role="alert"></p>
+      </div>
+    </article>`;
+  }).join('');
+
+  return `<div class="rec-lib">
+    <section class="rec-hero" aria-labelledby="rec-hero-heading">
+      <div class="rec-hero-art-wrap" aria-hidden="true">
+        <img class="rec-hero-art" src="./recitations-card.webp" alt="" width="1200" height="462" decoding="async" onerror="this.closest('.rec-hero')?.classList.add('rec-art-fallback')">
+        <div class="rec-hero-scrim"></div>
+      </div>
+      <div class="rec-hero-body">
+        <span class="rec-hero-eyebrow">وَاذْكُر رَّبَّكَ كَثِيرًا</span>
+        <h1 id="rec-hero-heading" class="rec-hero-title">تلاوات جدي</h1>
+        <p class="rec-hero-subtitle">بصوت الحاج حسن الشافعي رحمه الله</p>
+        <p class="rec-hero-dua">اللهم اغفر له وارحمه، واجعل القرآن نورًا له في قبره.</p>
+        <div class="rec-hero-footer">
+          <button type="button" class="rec-hero-cta" id="rec-start-btn">${MEDIA_PLAY_ICON}<span>ابدأ الاستماع</span></button>
+          <div class="rec-stats">
+            <span class="rec-stat-pill">${num(familyReadings.length)} تلاوات</span>
+            <span class="rec-stat-pill">المدة الإجمالية: <span dir="ltr">${esc(formatDurationAr(totalSec))}</span></span>
+          </div>
+        </div>
+      </div>
+    </section>
+    ${continuePanelHtml()}
+    <div class="rec-modes-bar">
+      <h2 class="rec-modes-title">قائمة التلاوات</h2>
+      <div class="rec-modes-group" role="group" aria-label="وضع التشغيل">
+        ${[['normal','تشغيل عادي'],['continuous','تشغيل متتابع'],['repeat','تكرار التلاوة']].map(([m,label]) =>
+          `<button type="button" class="rec-mode-btn" data-playback-mode="${m}" aria-pressed="${playbackMode === m}">${label}</button>`
+        ).join('')}
+      </div>
+    </div>
+    <div class="rec-grid" aria-label="قائمة تلاوات جدي">${cardsHtml}</div>
+  </div>`;
+}
+
+function syncRecitationsLibrary(snapshot) {
+  const cards = document.querySelectorAll('.rec-card[data-rec-file]');
+  const activeSrc = snapshot?.source || playing;
+  const activeState = snapshot?.state || homePlaybackState || 'idle';
+  const activeError = snapshot?.error || homePlaybackError || '';
+  const pct = snapshot && Number.isFinite(snapshot.duration) && snapshot.duration > 0
+    ? Math.max(0, Math.min(100, (snapshot.currentTime / snapshot.duration) * 100))
+    : 0;
+
+  cards.forEach(card => {
+    const file = card.dataset.recFile;
+    const isMatch = activeSrc === './' + file;
+    const st = isMatch ? (activeState === 'ended' ? 'idle' : activeState) : 'idle';
+    card.dataset.playback = st;
+
+    const btn = card.querySelector('[data-rec-toggle]');
+    if (btn) {
+      const title = btn.dataset.title || '';
+      btn.setAttribute('aria-pressed', st === 'playing' ? 'true' : 'false');
+      btn.setAttribute('aria-label',
+        st === 'playing' ? `إيقاف مؤقت: ${title}` :
+        st === 'paused' ? `متابعة تشغيل: ${title}` :
+        st === 'loading' || st === 'buffering' ? `جارٍ تحميل: ${title}` :
+        st === 'error' ? `تعذّر التشغيل، إعادة المحاولة: ${title}` :
+        `تشغيل ${title}`
+      );
+    }
+
+    const statusEl = card.querySelector('[data-rec-status]');
+    if (statusEl) {
+      statusEl.textContent =
+        st === 'playing' ? 'قيد التشغيل' :
+        st === 'paused' ? 'متوقف مؤقتًا' :
+        st === 'loading' || st === 'buffering' ? 'جارٍ التحميل…' :
+        st === 'error' ? (activeError || 'تعذّر تشغيل التسجيل') : '';
+    }
+
+    const bar = card.querySelector('[data-rec-progress]');
+    if (bar) bar.style.width = isMatch && st !== 'idle' ? `${pct}%` : '0%';
+  });
+
+  const startBtn = $('#rec-start-btn');
+  const firstReading = familyReadings[0];
+  if (startBtn && firstReading) {
+    const firstActive = activeSrc === './' + firstReading.file;
+    const otherActive = Boolean(activeSrc) && !firstActive && activeState !== 'idle';
+    let label = 'ابدأ الاستماع';
+    let aria = `ابدأ الاستماع: ${firstReading.title}`;
+    let icon = MEDIA_PLAY_ICON;
+    if (firstActive) {
+      if (activeState === 'playing') {
+        label = 'إيقاف مؤقت';
+        aria = `إيقاف مؤقت: ${firstReading.title}`;
+        icon = MEDIA_PAUSE_ICON;
+      } else if (activeState === 'paused') {
+        label = 'متابعة الاستماع';
+        aria = `متابعة الاستماع: ${firstReading.title}`;
+      } else if (activeState === 'loading' || activeState === 'buffering') {
+        label = 'جارٍ التحميل';
+        aria = `جارٍ تحميل: ${firstReading.title}`;
+        icon = MEDIA_SPINNER_ICON;
+      } else if (activeState === 'ended') {
+        label = 'استمع مجددًا';
+        aria = `استمع مجددًا: ${firstReading.title}`;
+      } else if (activeState === 'error') {
+        label = 'إعادة المحاولة';
+        aria = `إعادة محاولة تشغيل: ${firstReading.title}`;
+      }
+    } else if (otherActive) {
+      label = 'تشغيل التلاوة الأولى';
+      aria = `تشغيل التلاوة الأولى: ${firstReading.title}`;
+    }
+    startBtn.innerHTML = `${icon}<span>${label}</span>`;
+    startBtn.setAttribute('aria-label', aria);
+    startBtn.dataset.ctaState = firstActive ? activeState : 'idle';
+  }
+}
+
+function syncRecitationsOffline(snapshot) {
+  document.querySelectorAll('[data-rec-offline]').forEach(badge => {
+    const file = badge.dataset.recOffline;
+    badge.hidden = !Boolean(snapshot?.filesStatus?.[file]);
+  });
+  document.querySelectorAll('[data-rec-dl]').forEach(btn => {
+    const file = btn.dataset.recDl;
+    const isCached = Boolean(snapshot?.filesStatus?.[file]);
+    const op = snapshot?.fileOps?.[file] || { status: 'idle', percent: 0, error: '' };
+    const mediaMeta = OFFLINE_MEDIA.find(m => m.file === file);
+    const sizeText = mediaMeta ? formatBytesAr(mediaMeta.bytes) : '';
+    const errEl = document.querySelector(`[data-rec-dl-err="${file}"]`);
+
+    if (op.status === 'downloading') {
+      btn.dataset.dlState = 'downloading';
+      btn.disabled = true;
+      const pctText = Number.isFinite(op.percent) ? ` (${num(op.percent)}٪)` : '';
+      btn.innerHTML = `${iconSvg('download')}<span>جارٍ التحميل${pctText}</span>`;
+      btn.setAttribute('aria-label', `جارٍ تحميل التلاوة${pctText}`);
+      if (errEl) errEl.textContent = '';
+    } else if (op.status === 'removing') {
+      btn.dataset.dlState = 'removing';
+      btn.disabled = true;
+      btn.innerHTML = `${iconSvg('trash')}<span>جارٍ الإزالة…</span>`;
+      if (errEl) errEl.textContent = '';
+    } else if (op.status === 'error' && !isCached) {
+      btn.dataset.dlState = 'error';
+      btn.disabled = false;
+      btn.innerHTML = `${iconSvg('download')}<span>إعادة المحاولة</span>`;
+      btn.setAttribute('aria-label', `إعادة محاولة تحميل التلاوة (${sizeText})`);
+      if (errEl) errEl.textContent = op.error || 'تعذّر التحميل.';
+    } else if (isCached) {
+      btn.dataset.dlState = 'ready';
+      btn.disabled = false;
+      btn.innerHTML = `${iconSvg('trash')}<span>إزالة التحميل</span>`;
+      btn.setAttribute('aria-label', `إزالة التحميل من الجهاز (${sizeText})`);
+      if (errEl) errEl.textContent = '';
+    } else {
+      btn.dataset.dlState = 'idle';
+      btn.disabled = false;
+      btn.innerHTML = `${iconSvg('download')}<span>تحميل (${sizeText})</span>`;
+      btn.setAttribute('aria-label', `تحميل للاستماع بدون إنترنت (${sizeText})`);
+      if (errEl) errEl.textContent = '';
+    }
+  });
+}
+
+let pendingRemoveFile = null;
+let shareDialogReading = null;
+let shareLastTrigger = null;
+let removeLastTrigger = null;
+
+function openRemoveMediaDialog(file, triggerEl) {
+  const dialog = $('#remove-media-dialog');
+  const note = $('#remove-media-note');
+  const confirmBtn = $('#confirm-remove-media');
+  if (!dialog) return;
+  const isPlayingThis = playing === './' + file && !$('#audio')?.paused && !$('#audio')?.ended;
+  pendingRemoveFile = file;
+  removeLastTrigger = triggerEl || document.activeElement;
+  if (note) {
+    note.hidden = !isPlayingThis;
+    note.textContent = isPlayingThis ? 'هذه التلاوة قيد التشغيل الآن. أوقفها مؤقتًا قبل إزالتها.' : '';
+  }
+  if (confirmBtn) confirmBtn.disabled = isPlayingThis;
+  dialog.showModal();
+}
+
+function updateShareDialogUrls() {
+  if (!shareDialogReading) return;
+  const useTs = Boolean($('#share-with-ts')?.checked);
+  const tsVal = useTs ? Number($('#share-with-ts')?.dataset.ts || 0) : null;
+  const url = buildShareUrl(shareDialogReading, tsVal);
+  const waLink = $('#share-whatsapp-link');
+  if (waLink) waLink.href = buildWhatsAppUrl(shareDialogReading, url);
+  const urlInput = $('#share-url-input');
+  if (urlInput) urlInput.value = url;
+}
+
+function openShareDialog(reading, triggerEl) {
+  const dialog = $('#share-dialog');
+  if (!dialog || !reading) return;
+  shareDialogReading = reading;
+  shareLastTrigger = triggerEl || document.activeElement;
+  $('#share-track-name').textContent = reading.title;
+  $('#share-feedback').textContent = '';
+  $('#share-manual-copy').hidden = true;
+
+  const activeThis = playing === './' + reading.file;
+  const saved = progressMap[reading.id];
+  const curPos = activeThis
+    ? Math.floor(Number($('#audio')?.currentTime) || 0)
+    : (isResumableProgress(saved, reading.durationSec) ? Math.floor(saved.currentTime) : 0);
+
+  const tsWrap = $('#share-ts-wrap');
+  const tsCheck = $('#share-with-ts');
+  const tsLabel = $('#share-ts-label');
+  const validTs = curPos >= 1 ? normalizeValidTimestamp(curPos, reading.durationSec) : null;
+  if (validTs !== null) {
+    tsWrap.hidden = false;
+    tsCheck.checked = false;
+    tsCheck.dataset.ts = String(validTs);
+    tsLabel.textContent = `مشاركة من الوقت الحالي (${formatDurationAr(validTs)})`;
+  } else {
+    tsWrap.hidden = true;
+    tsCheck.checked = false;
+    tsCheck.dataset.ts = '';
+  }
+
+  const nativeBtn = $('#share-native-btn');
+  nativeBtn.hidden = typeof navigator.share !== 'function';
+  if (!nativeBtn.dataset.iconReady) {
+    nativeBtn.dataset.iconReady = '1';
+    nativeBtn.innerHTML = `${iconSvg('share')}<span>مشاركة التلاوة</span>`;
+  }
+  const copyBtn = $('#share-copy-btn');
+  if (copyBtn && !copyBtn.dataset.iconReady) {
+    copyBtn.dataset.iconReady = '1';
+    copyBtn.innerHTML = `${iconSvg('copy')}<span>نسخ الرابط</span>`;
+  }
+  const waBtn = $('#share-whatsapp-link');
+  if (waBtn && !waBtn.dataset.iconReady) {
+    waBtn.dataset.iconReady = '1';
+    waBtn.innerHTML = `${iconSvg('whatsapp')}<span>مشاركة عبر واتساب</span>`;
+  }
+  updateShareDialogUrls();
+  dialog.showModal();
+}
+
+$('#cancel-remove-media')?.addEventListener('click', () => {
+  $('#remove-media-dialog')?.close();
+  removeLastTrigger?.focus?.();
+});
+$('#confirm-remove-media')?.addEventListener('click', async () => {
+  const file = pendingRemoveFile;
+  pendingRemoveFile = null;
+  $('#remove-media-dialog')?.close();
+  if (!file) { removeLastTrigger?.focus?.(); return; }
+  // Recheck active playback immediately before deletion
+  if (playing === './' + file && !$('#audio')?.paused && !$('#audio')?.ended) {
+    const errEl = document.querySelector(`[data-rec-dl-err="${file}"]`);
+    if (errEl) errEl.textContent = 'هذه التلاوة قيد التشغيل الآن. أوقفها مؤقتًا قبل إزالتها.';
+    removeLastTrigger?.focus?.();
+    return;
+  }
+  const result = await removeSingleMediaFile(file);
+  if (!result?.ok) {
+    const errEl = document.querySelector(`[data-rec-dl-err="${file}"]`);
+    if (errEl) errEl.textContent = result?.error || 'تعذّرت إزالة التلاوة من الجهاز.';
+  }
+  removeLastTrigger?.focus?.();
+});
+$('#remove-media-dialog')?.addEventListener('click', event => {
+  if (event.target === event.currentTarget) { event.currentTarget.close(); removeLastTrigger?.focus?.(); }
+});
+$('#close-share-dialog')?.addEventListener('click', () => {
+  $('#share-dialog')?.close();
+  shareLastTrigger?.focus?.();
+});
+$('#share-dialog')?.addEventListener('click', event => {
+  if (event.target === event.currentTarget) { event.currentTarget.close(); shareLastTrigger?.focus?.(); }
+});
+$('#share-with-ts')?.addEventListener('change', updateShareDialogUrls);
+$('#share-native-btn')?.addEventListener('click', async () => {
+  if (!shareDialogReading) return;
+  const useTs = Boolean($('#share-with-ts')?.checked);
+  const url = buildShareUrl(shareDialogReading, useTs ? Number($('#share-with-ts')?.dataset.ts || 0) : null);
+  try {
+    await navigator.share({ title: shareDialogReading.title, text: buildShareMessage(shareDialogReading), url });
+  } catch (err) {
+    if (err?.name !== 'AbortError') $('#share-feedback').textContent = 'تعذّرت المشاركة المباشرة. يمكنك نسخ الرابط.';
+  }
+});
+$('#share-copy-btn')?.addEventListener('click', async () => {
+  if (!shareDialogReading) return;
+  const useTs = Boolean($('#share-with-ts')?.checked);
+  const url = buildShareUrl(shareDialogReading, useTs ? Number($('#share-with-ts')?.dataset.ts || 0) : null);
+  try {
+    await navigator.clipboard.writeText(url);
+    $('#share-feedback').textContent = 'تم نسخ الرابط بنجاح';
+  } catch {
+    $('#share-manual-copy').hidden = false;
+    const inp = $('#share-url-input');
+    inp.value = url;
+    inp.select();
+    $('#share-feedback').textContent = 'انسخ الرابط يدويًا من المربع أعلاه';
+  }
+});
 function ramadanPage(){
   return heading('ابتهالات رمضان', '') + `<section class="content-card"><h2>الحاج حسن الشافعي</h2><video controls playsinline preload="none" aria-label="الحاج حسن الشافعي" style="width:100%;max-height:60vh" src="./grandfather-ramadan.mp4"></video></section>`;
 }
@@ -303,7 +811,7 @@ window.addEventListener('hashchange', event => {
   if (history.state === null && new URL(event.oldURL).origin === location.origin) history.replaceState({appBack:true}, '');
 });
 
-async function render(){const parts=location.hash.slice(1).split('/');page=parts[0]||'home';$('.back-row').hidden=page==='home';if(!['home','quran','azkar','dua','tasbih','prayer','qibla','recitations','ramadan'].includes(page))page='home';nav.syncActiveRoute(page);$('#main').innerHTML=page==='home'?home():page==='ramadan'?ramadanPage():page==='recitations'?familyReadingsPage():page==='quran'?heading('القرآن الكريم','كلام الله، نورٌ يهدي القلوب.')+'<div class="empty" role="status">جارٍ تحميل المصحف الكريم…</div>':page==='dua'?heading('الدعاء حياة','اللهم تقبّل دعاءنا، وارحم أحبتنا.')+`<section class="content-card"><h2>دعاء بصوت جدي</h2><p>من دعائه في الصلاة · ٣:٤٥</p><button class="secondary" data-recording="grandfather-dua.mp3" data-title="دعاء في الصلاة">استمع للدعاء ▷</button></section><label class="dua-filter">موضوع الدعاء <select id="dua-topic"><option value="">كل الأدعية</option>${[...new Set(duas.map(d=>d.topic))].map(t=>'<option>'+t+'</option>').join('')}</select></label><div id="dua-results">${duaCards(duas)}</div>`:page==='azkar'?azkarView():page==='prayer'?prayerView():page==='qibla'?qiblaView():tasbihView();window.scrollTo({top:0});const reading = page==='recitations' && familyReadings.find(r=>r.surah===Number(parts[1]));if(reading){const hash=location.hash;try{await loadQuran();if(location.hash===hash)showPassage(reading,Number(parts[2]));}catch(error){if(location.hash===hash)$('#main').innerHTML='<p role="alert">'+esc(error.message)+'</p><button class="secondary" id="retry">إعادة المحاولة</button>';if(location.hash===hash)$('#retry').onclick=render;}return;}if(page==='quran'){const currentHash=location.hash;try{await loadQuran();if(location.hash!==currentHash)return;const s=Number(parts[1]);if(s>=1&&s<=114){showSurah(s,Number(parts[2])||0);}else showIndex();}catch(e){if(location.hash===currentHash){$('#main').innerHTML=heading('القرآن الكريم','')+`<div class="empty"><p>${esc(e.message)}</p><button class="primary" id="retry">إعادة المحاولة</button></div>`;$('#retry').onclick=render;}}}if(page==='dua') $('#dua-topic').onchange = event => { const topic = event.target.value; $('#dua-results').innerHTML = duaCards(topic ? duas.filter(d => d.topic === topic) : duas); };if(page==='home'){renderOfflineMediaCard(getOfflineMediaState());const toggleBtn=$('#home-recitation-toggle');if(toggleBtn)toggleBtn.onclick=toggleHomeRecitation;syncHomeRecitationCard();}if(page==='azkar')bindAzkar();if(page==='tasbih')bindTasbih();if(page==='prayer')bindPrayer();if(page==='qibla')bindQibla();}
+async function render(){const parsedRec=parseRecitationHash(location.hash,familyReadings);const parts=location.hash.slice(1).split('?')[0].split('/');page=parts[0]||'home';$('.back-row').hidden=page==='home';if(!['home','quran','azkar','dua','tasbih','prayer','qibla','recitations','ramadan'].includes(page))page='home';nav.syncActiveRoute(page);$('#main').innerHTML=page==='home'?home():page==='ramadan'?ramadanPage():page==='recitations'?familyReadingsPage():page==='quran'?heading('القرآن الكريم','كلام الله، نورٌ يهدي القلوب.')+'<div class="empty" role="status">جارٍ تحميل المصحف الكريم…</div>':page==='dua'?heading('الدعاء حياة','اللهم تقبّل دعاءنا، وارحم أحبتنا.')+`<section class="content-card"><h2>دعاء بصوت جدي</h2><p>من دعائه في الصلاة · ٣:٤٥</p><button class="secondary" data-recording="grandfather-dua.mp3" data-title="دعاء في الصلاة">استمع للدعاء ▷</button></section><label class="dua-filter">موضوع الدعاء <select id="dua-topic"><option value="">كل الأدعية</option>${[...new Set(duas.map(d=>d.topic))].map(t=>'<option>'+t+'</option>').join('')}</select></label><div id="dua-results">${duaCards(duas)}</div>`:page==='azkar'?azkarView():page==='prayer'?prayerView():page==='qibla'?qiblaView():tasbihView();window.scrollTo({top:0});const reading = page==='recitations' && !parsedRec.trackId && familyReadings.find(r=>r.surah===Number(parts[1]));if(reading){const hash=location.hash;try{await loadQuran();if(location.hash===hash)showPassage(reading,Number(parts[2]));}catch(error){if(location.hash===hash)$('#main').innerHTML='<p role="alert">'+esc(error.message)+'</p><button class="secondary" id="retry">إعادة المحاولة</button>';if(location.hash===hash)$('#retry').onclick=render;}return;}if(page==='quran'){const currentHash=location.hash;try{await loadQuran();if(location.hash!==currentHash)return;const s=Number(parts[1]);if(s>=1&&s<=114){showSurah(s,Number(parts[2])||0);}else showIndex();}catch(e){if(location.hash===currentHash){$('#main').innerHTML=heading('القرآن الكريم','')+`<div class="empty"><p>${esc(e.message)}</p><button class="primary" id="retry">إعادة المحاولة</button></div>`;$('#retry').onclick=render;}}}if(page==='dua') $('#dua-topic').onchange = event => { const topic = event.target.value; $('#dua-results').innerHTML = duaCards(topic ? duas.filter(d => d.topic === topic) : duas); };if(page==='home'){renderOfflineMediaCard(getOfflineMediaState());const toggleBtn=$('#home-recitation-toggle');if(toggleBtn)toggleBtn.onclick=toggleHomeRecitation;syncHomeRecitationCard();}if(page==='recitations'){const startBtn=$('#rec-start-btn');if(startBtn&&familyReadings[0])startBtn.onclick=()=>{const r=familyReadings[0],src='./'+r.file;if(playing===src){const st=player.getState().state;if(st==='loading'||st==='buffering')return;if(st==='error'){player.retry();return;}player.togglePlayPause();}else playReadingWithResume(r);};document.querySelectorAll('[data-rec-toggle]').forEach(btn=>btn.onclick=()=>{const r=familyReadings.find(item=>item.file===btn.dataset.recToggle);if(!r)return;const src='./'+r.file;if(playing===src){const st=player.getState().state;if(st==='error')player.retry();else player.togglePlayPause();}else playReadingWithResume(r);});document.querySelectorAll('[data-rec-restart]').forEach(btn=>btn.onclick=()=>{const r=familyReadings.find(item=>item.id===btn.dataset.recRestart);if(r)playReadingWithResume(r,{restart:true});});const contBtn=$('#rec-continue-btn');if(contBtn)contBtn.onclick=()=>{const r=familyReadings.find(item=>item.id===contBtn.dataset.continueId);if(!r)return;const src='./'+r.file;if(playing===src){const st=player.getState().state;if(st==='loading'||st==='buffering')return;if(st==='error'){player.retry();return;}player.togglePlayPause();}else playReadingWithResume(r);};const contRst=$('#rec-continue-restart');if(contRst)contRst.onclick=()=>{const r=familyReadings.find(item=>item.id===contRst.dataset.restartId);if(r)playReadingWithResume(r,{restart:true});};document.querySelectorAll('[data-playback-mode]').forEach(btn=>btn.onclick=()=>{const m=btn.dataset.playbackMode;if(!PLAYBACK_MODES.includes(m))return;playbackMode=m;savePlaybackMode(m);document.querySelectorAll('[data-playback-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.playbackMode===m)));});document.querySelectorAll('[data-rec-dl]').forEach(btn=>btn.onclick=()=>{const file=btn.dataset.recDl;const snap=getOfflineMediaState();if(snap.filesStatus?.[file]){openRemoveMediaDialog(file,btn);}else{downloadSingleMediaFile(file);}});document.querySelectorAll('[data-rec-share]').forEach(btn=>btn.onclick=()=>{const r=familyReadings.find(item=>item.id===btn.dataset.recShare);if(r)openShareDialog(r,btn);});if(parsedRec.reading){const targetCard=document.querySelector(`[data-rec-id="${parsedRec.reading.id}"]`);if(targetCard){targetCard.classList.add('rec-highlight');if(parsedRec.timestampSec!==null){const dlCta=document.createElement('button');dlCta.type='button';dlCta.className='rec-deeplink-cta';dlCta.innerHTML=`${MEDIA_PLAY_ICON}<span>الاستماع من ${esc(formatDurationAr(parsedRec.timestampSec))}</span>`;dlCta.onclick=()=>playTrack('./'+parsedRec.reading.file,parsedRec.reading.title,'بصوت جدي',{initialTime:parsedRec.timestampSec,forceRestart:parsedRec.timestampSec===0});targetCard.querySelector('.rec-card-foot')?.prepend(dlCta);}setTimeout(()=>{targetCard.scrollIntoView({block:'center',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});},120);setTimeout(()=>targetCard.classList.remove('rec-highlight'),3500);}}syncRecitationsProgressUI(player.getState());syncRecitationsLibrary(player.getState());syncRecitationsOffline(getOfflineMediaState());}if(page==='azkar')bindAzkar();if(page==='tasbih')bindTasbih();if(page==='prayer')bindPrayer();if(page==='qibla')bindQibla();}
 function showIndex(){$('#main').innerHTML=heading('القرآن الكريم','١١٤ سورة · بالرسم العثماني')+`${bookmark?`<button class="resume" id="resume">▤ متابعة القراءة من ${esc(bookmark.name)} · الآية ${num(bookmark.ayah)}</button>`:''}<label class="search"><span>⌕</span><input id="search" type="search" placeholder="ابحث باسم السورة أو رقمها…" aria-label="ابحث باسم السورة أو رقمها"></label><div id="surahs" class="surah-grid"></div>`;if(bookmark)$('#resume').onclick=()=>route(`quran/${bookmark.surah}/${bookmark.ayah}`);const draw=()=>{const query=normalize($('#search').value.trim());const filtered=quran.filter(s=>normalize('سورة '+s.name).includes(query)||String(s.number)===query||num(s.number)===query);$('#surahs').innerHTML=filtered.length?filtered.map(s=>`<a class="surah-card" href="#quran/${s.number}"><span class="surah-number">${num(s.number)}</span><div><h3>${esc(s.name)}</h3><small>${s.revelationType==='Meccan'?'مكية':'مدنية'} · ${num(s.ayahs.length)} آية</small></div><span class="muted">جزء ${num(s.ayahs[0].juz)}</span></a>`).join(''):'<p class="empty">لا توجد سورة بهذا الاسم أو الرقم.</p>';};$('#search').oninput=draw;draw();}
 function showSurah(n, target) {
   const surah = quran[n - 1];
@@ -367,11 +875,15 @@ const player = initAudioPlayer({
     homePlaybackState = snapshot.state === 'ended' ? 'idle' : snapshot.state;
     homePlaybackError = snapshot.error || '';
     syncHomeRecitationCard();
-  }
+    syncRecitationsLibrary(snapshot);
+    syncRecitationsProgressUI(snapshot);
+  },
+  onProgress: handleRecitationProgress,
+  onEnded: handleRecitationEnded
 });
 
-function playTrack(source, title, reciter) {
-  player.playTrack(source, title, reciter);
+function playTrack(source, title, reciter, opts) {
+  player.playTrack(source, title, reciter, opts);
 }
 function azkarView(){return heading('أذكارك اليومية','اذكر الله بقلبٍ حاضر، وعلى مهل.')+`<div class="tabs">${Object.keys(azkar).map(c=>`<button data-category="${c}" class="${category===c?'active':''}">${c}</button>`).join('')}</div>${['أذكار الصباح','أذكار المساء'].includes(category) ? '<p style="text-align:center"><a class="secondary" target="_blank" rel="noopener" href="https://misrquran.gov.eg/audio-details/27d24084-fe27-494d-b294-9cf3f6810088">استمع للأذكار بصوت فوزي عبد المقصود على موقع الإذاعة</a></p>' : ''}<div class="azkar-list">${azkar[category].map((z,i)=>{const count=counts[category+i]||0;return `<article class="content-card dhikr"><div><p class="arabic">${z.text}</p><small>${z.source}</small></div><button class="count ${z.target&&count>=z.target?'complete':''}" data-count="${i}" ${z.target&&count>=z.target?'disabled':''}><strong>${num(count)}</strong><span>${z.target?'من '+num(z.target):'ذكر حر'}</span></button></article>`;}).join('')}</div><button class="secondary" id="reset-azkar">بدء العد من جديد</button>`;}
 function bindAzkar(){document.querySelectorAll('[data-category]').forEach(b=>b.onclick=()=>{category=b.dataset.category;$('#main').innerHTML=azkarView();bindAzkar();});document.querySelectorAll('[data-count]').forEach(b=>b.onclick=()=>{const i=Number(b.dataset.count),key=category+i,z=azkar[category][i];counts[key]=(counts[key]||0)+1;b.querySelector('strong').textContent=num(counts[key]);if(z.target&&counts[key]>=z.target){b.disabled=true;b.classList.add('complete');}});$('#reset-azkar').onclick=()=>{azkar[category].forEach((_,i)=>delete counts[category+i]);$('#main').innerHTML=azkarView();bindAzkar();};}
@@ -441,7 +953,10 @@ function renderOfflineMediaCard(snapshot) {
   if (verifyBtn) verifyBtn.onclick = () => refreshOfflineMediaStatus();
 }
 
-subscribeOfflineMedia(renderOfflineMediaCard);
+subscribeOfflineMedia(snapshot => {
+  renderOfflineMediaCard(snapshot);
+  syncRecitationsOffline(snapshot);
+});
 refreshOfflineMediaStatus().catch(() => {});
 
 document.addEventListener('play', event => { if (event.target instanceof HTMLMediaElement) document.querySelectorAll('audio, video').forEach(player => { if (player !== event.target) player.pause(); }); }, true);
