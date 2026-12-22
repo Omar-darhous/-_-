@@ -1,6 +1,6 @@
 const scope = self.registration.scope;
 const shellPrefix = 'sadaqah-shell-' + scope + '-';
-const shell = shellPrefix + 'development-14';
+const shell = shellPrefix + 'development-25';
 const mediaPrefix = 'sadaqah-media-' + scope + '-';
 const mediaCacheName = mediaPrefix + 'v1';
 
@@ -8,12 +8,23 @@ const assets = [
   './',
   'index.html',
   'app.js',
+  'audio-player.js',
   'data.js',
   'prayer.js',
   'extra-azkar.js',
   'offline-media.js',
+  'season.js',
+  'season-overrides.js',
+  'nav.js',
+  'icons.js',
   'quran-uthmani-tanzil-v1.1-marks.LICENSE.txt',
+  'design-system.css',
   'style.css',
+  'nav.css',
+  'hero.css',
+  'memorial.css',
+  'media-cards.css',
+  'player.css',
   'install.js',
   'manifest.webmanifest',
   'icon.svg',
@@ -32,6 +43,14 @@ const mediaTypes = {
 };
 
 const knownShell = new Set(assets.map(path => new URL(path, scope).href));
+const knownHeroImages = new Set([
+  'hero-classic.webp',
+  'hero-classic-mobile.webp',
+  'hero-ramadan.webp',
+  'hero-ramadan-mobile.webp',
+  'recitations-card.webp',
+  'ramadan-card.webp'
+].map(path => new URL(path, scope).href));
 const knownMedia = new Map(
   Object.entries(mediaTypes).map(([file, type]) => [new URL(file, scope).href, type])
 );
@@ -168,6 +187,19 @@ self.addEventListener('fetch', event => {
   }
 
   if (method !== 'GET') return;
+
+  if (knownHeroImages.has(canonicalUrl)) {
+    event.respondWith(
+      caches.open(shell).then(async cache => {
+        const hit = await cache.match(canonicalUrl);
+        if (hit) return hit;
+        const resp = await fetch(event.request);
+        if (resp && resp.ok) await cache.put(canonicalUrl, resp.clone());
+        return resp;
+      })
+    );
+    return;
+  }
 
   if (knownShell.has(canonicalUrl)) {
     if (event.request.cache === 'no-store' || url.searchParams.has('verify')) return;

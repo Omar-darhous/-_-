@@ -14,7 +14,7 @@ if (!validateQuran(quranParsed)) {
 
 await mkdir('dist',{recursive:true});
 const mediaFiles = ['grandfather-waqiah.m4a','grandfather-saffat.m4a','grandfather-ramadan.mp4','grandfather-recitation.mp3','grandfather-dua.mp3','grandfather-naml.mp3'];
-const shellFiles = ['index.html','style.css','app.js','data.js','icon.svg','prayer.js','extra-azkar.js','offline-media.js',QURAN_DATASET_FILE,'quran-uthmani-tanzil-v1.1-marks.LICENSE.txt','install.js','sw.js','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png'];
+const shellFiles = ['index.html','design-system.css','style.css','nav.css','hero.css','memorial.css','media-cards.css','player.css','app.js','audio-player.js','data.js','icon.svg','icons.js','prayer.js','extra-azkar.js','offline-media.js','season.js','season-overrides.js','nav.js',QURAN_DATASET_FILE,'quran-uthmani-tanzil-v1.1-marks.LICENSE.txt','install.js','sw.js','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png','hero-classic.webp','hero-classic-mobile.webp','hero-ramadan.webp','hero-ramadan-mobile.webp','recitations-card.webp','ramadan-card.webp'];
 const files = [...mediaFiles, ...shellFiles];
 const version = createHash('sha256');
 for (const file of files) {
@@ -22,6 +22,6 @@ for (const file of files) {
   if (shellFiles.includes(file)) version.update(file).update(await readFile(file));
 }
 const worker = await readFile('sw.js', 'utf8');
-if (!worker.includes('development-14')) throw new Error('Expected development-14 placeholder in sw.js');
-await writeFile('dist/sw.js', worker.replace('development-14', version.digest('hex')));
+if (!worker.includes('development-25')) throw new Error('Expected development-25 placeholder in sw.js');
+await writeFile('dist/sw.js', worker.replace('development-25', version.digest('hex')));
 console.log('Built dist/ successfully');

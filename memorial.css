@@ -1,0 +1,281 @@
+/* ==========================================================================
+   Phase 02.5 — Premium Family Memorial Section (Scoped strictly to .memorial-panel)
+   ========================================================================== */
+
+.memorial-panel {
+  --memorial-bg: linear-gradient(160deg, #fbf7ee 0%, #f3ecda 100%);
+  --memorial-pattern: rgba(126, 97, 16, 0.045);
+  --memorial-border: rgba(126, 97, 16, 0.4);
+  --memorial-corner: #8a6914;
+  --memorial-heading: #7a5c0e;
+  --memorial-name: #081c15;
+  --memorial-dua: #233f34;
+  --memorial-diamond: #9a771c;
+  --memorial-glow: transparent;
+  --memorial-corner-glow: none;
+  --memorial-shadow: 0 10px 28px rgba(8, 28, 21, 0.08);
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  min-height: 182px;
+  padding: 28px 44px;
+  margin-top: 24px;
+  margin-bottom: 8px;
+  border-radius: 14px;
+  border: 1px solid var(--memorial-border);
+  background-color: #f6f0e2;
+  background-image:
+    radial-gradient(ellipse at 50% 0%, var(--memorial-glow), transparent 68%),
+    repeating-linear-gradient(45deg, var(--memorial-pattern) 0 1px, transparent 1px 22px),
+    repeating-linear-gradient(-45deg, var(--memorial-pattern) 0 1px, transparent 1px 22px),
+    var(--memorial-bg);
+  box-shadow: var(--memorial-shadow), inset 0 0 0 4px transparent, inset 0 0 0 5px rgba(126, 97, 16, 0.14);
+  text-align: center;
+  overflow: hidden;
+}
+
+[data-theme="dark"] .memorial-panel {
+  --memorial-bg: linear-gradient(160deg, #0d2f24 0%, #071d16 100%);
+  --memorial-pattern: rgba(212, 175, 55, 0.055);
+  --memorial-border: rgba(212, 175, 55, 0.48);
+  --memorial-corner: #d4af37;
+  --memorial-heading: #f5d78e;
+  --memorial-name: #f8f3e6;
+  --memorial-dua: #d9e5dd;
+  --memorial-diamond: #d4af37;
+  --memorial-shadow: 0 14px 36px rgba(0, 0, 0, 0.34);
+
+  background-color: #081e17;
+  box-shadow: var(--memorial-shadow), inset 0 0 0 4px rgba(4, 20, 14, 0.35), inset 0 0 0 5px rgba(212, 175, 55, 0.16);
+}
+
+/* Seasonal accents (independent of light/dark mode) */
+[data-season="pre-ramadan"] .memorial-panel {
+  --memorial-glow: rgba(212, 175, 55, 0.08);
+}
+
+[data-season="ramadan"] .memorial-panel,
+[data-season="last-ten-nights"] .memorial-panel {
+  --memorial-border: rgba(212, 175, 55, 0.68);
+  --memorial-glow: rgba(245, 215, 142, 0.14);
+  --memorial-corner-glow: drop-shadow(0 0 6px rgba(245, 215, 142, 0.42));
+}
+
+[data-theme="light"][data-season="ramadan"] .memorial-panel,
+[data-theme="light"][data-season="last-ten-nights"] .memorial-panel {
+  --memorial-border: rgba(126, 97, 16, 0.58);
+  --memorial-glow: rgba(212, 175, 55, 0.16);
+  --memorial-corner-glow: none;
+}
+
+[data-season="eid-al-fitr"] .memorial-panel {
+  --memorial-glow: rgba(212, 175, 55, 0.11);
+}
+
+/* Ornamental SVG Corners (decorative, aria-hidden) */
+.memorial-corner {
+  position: absolute;
+  width: 34px;
+  height: 34px;
+  color: var(--memorial-corner);
+  filter: var(--memorial-corner-glow);
+  pointer-events: none;
+  opacity: 0.85;
+}
+
+.memorial-corner svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.memorial-corner-tr {
+  top: 8px;
+  right: 8px;
+}
+
+.memorial-corner-tl {
+  top: 8px;
+  left: 8px;
+  transform: scaleX(-1);
+}
+
+.memorial-corner-br {
+  bottom: 8px;
+  right: 8px;
+  transform: scaleY(-1);
+}
+
+.memorial-corner-bl {
+  bottom: 8px;
+  left: 8px;
+  transform: scale(-1, -1);
+}
+
+/* Heading Row */
+.memorial-heading-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  width: 100%;
+  max-width: 780px;
+}
+
+.memorial-heading {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(2.125rem, 1.85rem + 0.9vw, 2.75rem);
+  line-height: 1.4;
+  color: var(--memorial-heading);
+  white-space: nowrap;
+}
+
+.memorial-line {
+  flex: 1;
+  height: 1px;
+  max-width: 140px;
+  background: linear-gradient(to left, var(--memorial-corner), transparent);
+  opacity: 0.65;
+}
+
+.memorial-line-end {
+  background: linear-gradient(to right, var(--memorial-corner), transparent);
+}
+
+/* Family Names Semantic List */
+.memorial-names {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+}
+
+.memorial-name {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-ui);
+  font-size: clamp(1.25rem, 1.05rem + 0.28vw, 1.4375rem);
+  font-weight: 600;
+  line-height: 1.55;
+  color: var(--memorial-name);
+  white-space: nowrap;
+}
+
+.memorial-sep {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-inline: clamp(10px, 1.4vw, 20px);
+  color: var(--memorial-diamond);
+  flex-shrink: 0;
+}
+
+.memorial-sep svg {
+  display: block;
+  width: 10px;
+  height: 10px;
+}
+
+/* Collective Dua */
+.memorial-dua {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.125rem, 1.02rem + 0.2vw, 1.25rem);
+  font-weight: 400;
+  line-height: 1.75;
+  color: var(--memorial-dua);
+  max-width: 680px;
+  text-wrap: balance;
+}
+
+/* Tablet: balanced 3 + 2 grid with zero orphaned 4 + 1 row or dangling separators */
+@media (max-width: 1080px) and (min-width: 640px) {
+  .memorial-panel {
+    padding: 26px 32px;
+  }
+
+  .memorial-names {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    row-gap: 12px;
+    column-gap: 8px;
+    max-width: 720px;
+  }
+
+  .memorial-name:nth-child(1),
+  .memorial-name:nth-child(2),
+  .memorial-name:nth-child(3) {
+    grid-column: span 2;
+  }
+
+  .memorial-name:nth-child(4) {
+    grid-column: 2 / span 2;
+  }
+
+  .memorial-name:nth-child(5) {
+    grid-column: 4 / span 2;
+  }
+
+  .memorial-sep {
+    display: none;
+  }
+}
+
+/* Mobile: clean centered stacked layout, zero dangling separators, zero ellipsis */
+@media (max-width: 639px) {
+  .memorial-panel {
+    padding: 24px 20px;
+    gap: 14px;
+    min-height: 0;
+  }
+
+  .memorial-corner {
+    width: 26px;
+    height: 26px;
+  }
+
+  .memorial-heading {
+    font-size: clamp(1.75rem, 1.5rem + 1.2vw, 2.125rem);
+  }
+
+  .memorial-line {
+    max-width: 44px;
+  }
+
+  .memorial-names {
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .memorial-name {
+    font-size: clamp(1.0625rem, 1rem + 0.3vw, 1.25rem);
+    white-space: normal;
+  }
+
+  .memorial-sep {
+    display: none;
+  }
+
+  .memorial-dua {
+    font-size: clamp(1rem, 0.96rem + 0.18vw, 1.125rem);
+    line-height: 1.75;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .memorial-panel * {
+    transition: none !important;
+  }
+}
