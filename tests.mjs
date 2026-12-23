@@ -9,6 +9,8 @@ import {PLAYBACK_SPEEDS, formatTime, clampTime, getBufferedPercent, detectTrackK
 import {PROGRESS_STORAGE_KEY, PLAYBACK_MODE_KEY, validateProgressEntry, loadProgressMap, saveProgressMap, loadPlaybackMode, savePlaybackMode, isResumableProgress, getMostRecentResumable, getNextContinuousReading, computeRemainingSec, formatDurationAr, shouldShowCompletedBadge} from './recitation-progress.js';
 import {OFFLINE_MEDIA, TOTAL_MEDIA_BYTES, OFFLINE_LABELS, parseByteRange, formatBytesAr, downloadSingleMediaFile, removeSingleMediaFile, validateDownloadResponse, isCompatibleMediaType} from './offline-media.js';
 import {normalizeValidTimestamp, parseRecitationHash, buildShareUrl, buildShareMessage, buildWhatsAppUrl} from './recitation-share.js';
+import {VIDEO_PROGRESS_KEY, VIDEO_VOLUME_KEY, VIDEO_SPEED_KEY, RAMADAN_VIDEO_DURATION, readSavedVideoVolume, readSavedVideoSpeed, loadVideoProgress, saveVideoProgress, isResumableVideoProgress, buildVideoProgressEntry, computeVideoResumeText} from './ramadan-video.js';
+import {RAMADAN_MEDIA_FILE, RAMADAN_DURATION_SEC, RAMADAN_SHARE_TITLE, parseRamadanHash, buildRamadanShareUrl, buildRamadanShareMessage, buildRamadanWhatsAppUrl} from './ramadan-share.js';
 import {createAppServer} from './server.mjs';
 
 test('Arabic search ignores diacritics and alif variations',()=>assert.equal(normalize('ٱلْفَاتِحَة'),normalize('الفاتحة')));
@@ -906,4 +908,329 @@ test('duas has 31 valid entries, approved citation corrections are applied, and 
   const appSrc = await readFile('app.js', 'utf8');
   assert.equal(appSrc.includes('الحج حسن الشافعي'), false);
   assert.ok(appSrc.includes('الحاج حسن الشافعي'));
+});
+
+test('Phase 02.6.4.2 Ramadan video page, authentic poster, single video, sync, cleanup, and MP4 integrity', async () => {
+  const [appSrc, rvSrc, ramadanCss, htmlSrc, buildSrc, serverSrc, swSrc] = await Promise.all([
+    readFile('app.js', 'utf8'),
+    readFile('ramadan-video.js', 'utf8'),
+    readFile('ramadan-video.css', 'utf8'),
+    readFile('index.html', 'utf8'),
+    readFile('build.mjs', 'utf8'),
+    readFile('server.mjs', 'utf8'),
+    readFile('sw.js', 'utf8')
+  ]);
+
+  // Poster asset exists, is byte-for-byte unchanged, and is registered (not precaching the 34.75 MB video)
+  const posterBytes = await readFile('ramadan-video-poster.webp');
+  assert.equal(posterBytes.length, 26314);
+  assert.equal(
+    createHash('sha256').update(posterBytes).digest('hex').toUpperCase(),
+    '94FC6DA67D810E0D8F42535905F8F64E11BCB0AFCCF102681DA5D612C9309B16'
+  );
+  for (const asset of ['ramadan-video.css', 'ramadan-video.js', 'ramadan-video-poster.webp']) {
+    assert.ok(buildSrc.includes(asset), `${asset} missing in build.mjs`);
+    assert.ok(serverSrc.includes(asset), `${asset} missing in server.mjs`);
+    assert.ok(swSrc.includes(asset), `${asset} missing in sw.js`);
+  }
+  assert.ok(htmlSrc.includes('ramadan-video.css'));
+  assert.ok(buildSrc.includes('development-46') && swSrc.includes('development-46'));
+
+  // Shell assets array must not precache grandfather-ramadan.mp4
+  const swAssetsMatch = swSrc.match(/const assets = \[([\s\S]*?)\];/);
+  assert.ok(swAssetsMatch && !swAssetsMatch[1].includes('grandfather-ramadan.mp4'));
+
+  // Exact original video source preserved and hash verified
+  const mp4Bytes = await readFile('grandfather-ramadan.mp4');
+  assert.equal(mp4Bytes.length, 34751302);
+  assert.equal(
+    createHash('sha256').update(mp4Bytes).digest('hex').toUpperCase(),
+    'E0F7BE1CBBC25C31456C35FEC719291DEB755F12EC258B98F093C9ADEAD799C5'
+  );
+
+  // Single <video> element, no autoplay, preload="none", poster set, native controls fallback
+  const videoMatches = appSrc.match(/<video\b[^>]*>/g) || [];
+  assert.equal(videoMatches.length, 1, 'Expected exactly one <video> element');
+  const videoTag = videoMatches[0];
+  assert.equal(/\bautoplay\b/i.test(videoTag), false, 'Video must not autoplay');
+  assert.ok(videoTag.includes('preload="none"'));
+  assert.ok(videoTag.includes('playsinline'));
+  assert.ok(videoTag.includes('controls'));
+  assert.ok(videoTag.includes('poster="${RAMADAN_POSTER_FILE}"'));
+  assert.ok(videoTag.includes('src="${RAMADAN_VIDEO_FILE}"'));
+
+  // Approved Arabic copy & updated eyebrow
+  assert.ok(appSrc.includes('من ذكرياتنا الرمضانية'));
+  assert.equal(appSrc.includes('تسجيل مرئي نادر'), false);
+  for (const text of [
+    'ابتهالات رمضان',
+    'بصوت الحاج حسن الشافعي رحمه الله',
+    'اللهم اغفر له وارحمه، واجعل قبره روضةً من رياض الجنة.',
+    '١٢:٠٧',
+    'ابدأ المشاهدة',
+    'تلاوات جدي',
+    'استمع إلى تلاوات القرآن الكريم بصوت جدي رحمه الله.',
+    'استمع إلى التلاوات'
+  ]) {
+    assert.ok(appSrc.includes(text), `Missing approved text in app.js: ${text}`);
+  }
+  for (const label of ['جارٍ التحميل', 'إيقاف مؤقت', 'متابعة المشاهدة', 'مشاهدة مجددًا', 'إعادة المحاولة']) {
+    assert.ok(rvSrc.includes(label), `Missing state label in ramadan-video.js: ${label}`);
+  }
+
+  // Cleanup removes listeners and stops video on route exit
+  assert.ok(appSrc.includes('cleanupRamadanPage()') && rvSrc.includes("video.removeEventListener('play', onPlay)"));
+  assert.ok(ramadanCss.includes('aspect-ratio: 5 / 3') && ramadanCss.includes('object-fit: contain'));
+  assert.ok(ramadanCss.includes('[data-season="ramadan"]') && ramadanCss.includes('prefers-reduced-motion'));
+  assert.ok(swSrc.includes("const mediaCacheName = mediaPrefix + 'v1';"));
+});
+
+test('Phase 02.6.4.3 video progress persistence, completion history, speed, volume, and lifecycle checks', async () => {
+  const store = new Map();
+  const mockStorage = {
+    getItem: k => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => { store.set(k, String(v)); },
+    removeItem: k => { store.delete(k); }
+  };
+
+  assert.equal(VIDEO_PROGRESS_KEY, 'ramadan-video-progress-v1');
+  assert.notEqual(VIDEO_PROGRESS_KEY, PROGRESS_STORAGE_KEY);
+  assert.equal(RAMADAN_VIDEO_DURATION, 727.38585);
+
+  // Malformed JSON and unavailable storage recover safely
+  mockStorage.setItem(VIDEO_PROGRESS_KEY, '{corrupt');
+  assert.equal(loadVideoProgress(mockStorage), null);
+  assert.equal(loadVideoProgress(null), null);
+  assert.equal(saveVideoProgress({ currentTime: 10, duration: 727, updatedAt: 1, completed: false }, null), false);
+
+  // Thresholds: < 5s ignored, >= 5s resumable, within 1s of end ignored
+  assert.equal(isResumableVideoProgress({ currentTime: 4.9, duration: 727.39, updatedAt: 1, completed: false }), false);
+  assert.equal(isResumableVideoProgress({ currentTime: 270, duration: 727.39, updatedAt: 1, completed: false }), true);
+  assert.equal(isResumableVideoProgress({ currentTime: 726.8, duration: 727.39, updatedAt: 1, completed: false }), false);
+
+  // Save/reload/resume formatting
+  const saved = buildVideoProgressEntry({ currentTime: 270, duration: RAMADAN_VIDEO_DURATION, completed: false, now: 123456 });
+  assert.equal(saveVideoProgress(saved, mockStorage), true);
+  const reloaded = loadVideoProgress(mockStorage);
+  assert.equal(reloaded.currentTime, 270);
+  const txt = computeVideoResumeText(reloaded, RAMADAN_VIDEO_DURATION);
+  assert.equal(txt.elapsed, '٤:٣٠');
+  assert.equal(txt.total, '١٢:٠٧');
+  assert.equal(txt.remaining, '٧:٣٧');
+
+  // Completion and replay preserve everCompleted even after explicit restart
+  const doneEntry = buildVideoProgressEntry({ currentTime: RAMADAN_VIDEO_DURATION, duration: RAMADAN_VIDEO_DURATION, completed: true, prevEntry: reloaded, now: 200 });
+  assert.equal(doneEntry.completed, true);
+  assert.equal(doneEntry.everCompleted, true);
+  assert.equal(isResumableVideoProgress(doneEntry), false);
+
+  const restarted = buildVideoProgressEntry({ currentTime: 0, duration: RAMADAN_VIDEO_DURATION, completed: false, prevEntry: doneEntry, now: 300 });
+  assert.equal(restarted.currentTime, 0);
+  assert.equal(restarted.completed, false);
+  assert.equal(restarted.everCompleted, true);
+
+  // Speed & volume helpers
+  assert.equal(readSavedVideoSpeed('1.5'), 1.5);
+  assert.equal(readSavedVideoSpeed('9'), 1);
+  assert.equal(readSavedVideoSpeed(null), 1);
+  assert.equal(readSavedVideoVolume(null), 1);
+  assert.equal(readSavedVideoVolume('0'), 0);
+  assert.equal(readSavedVideoVolume('0.55'), 0.55);
+  assert.equal(readSavedVideoVolume('bad'), 1);
+
+  // Ensure exactly one pagehide and one visibilitychange listener in ramadan-video.js
+  const rvSrc = await readFile('ramadan-video.js', 'utf8');
+  assert.equal((rvSrc.match(/window\.addEventListener\('pagehide'/g) || []).length, 1);
+  assert.equal((rvSrc.match(/document\.addEventListener\('visibilitychange'/g) || []).length, 1);
+  assert.equal((rvSrc.match(/window\.removeEventListener\('pagehide'/g) || []).length, 1);
+  assert.equal((rvSrc.match(/document\.removeEventListener\('visibilitychange'/g) || []).length, 1);
+  assert.ok(rvSrc.includes('video.controls = true') && rvSrc.includes('preservesPitch'));
+  assert.ok(VIDEO_VOLUME_KEY !== 'ap-volume' && VIDEO_SPEED_KEY !== 'ap-speed');
+});
+
+test('Phase 02.6.4.3.1 closure: BiDi timestamp DOM, 3x2 mobile speed grid, 44px targets, pointer vs keyboard auto-hide, bounded poster recovery', async () => {
+  const [rvSrc, rvCss] = await Promise.all([
+    readFile('ramadan-video.js', 'utf8'),
+    readFile('ramadan-video.css', 'utf8')
+  ]);
+  // Independent isolated Arabic timestamp spans inside explicit LTR flex container
+  assert.ok(rvSrc.includes('id="rv-time-elapsed"') && rvSrc.includes('class="rv-time-sep"') && rvSrc.includes('id="rv-time-dur"'));
+  assert.ok(rvCss.includes('.rv-time') && rvCss.includes('direction: ltr'));
+  // Responsive 3x2 mobile/landscape speed grid respecting [hidden]
+  assert.ok(rvCss.includes('.rv-speed-menu:not([hidden])') && rvCss.includes('grid-template-columns: repeat(3,'));
+  // Effective 44px touch targets
+  assert.ok(rvCss.includes('min-height: 44px') && rvCss.includes('height: 44px'));
+  // Pointer vs keyboard focus tracking for auto-hide (no forced blur)
+  assert.ok(rvSrc.includes('lastFocusWasKeyboard') && rvSrc.includes('onSeekCancel'));
+  // Bounded poster recovery without cache-busting healthy initial loads
+  assert.ok(rvSrc.includes('onlineRecoveries < 2') && rvSrc.includes('checkPoster(false)'));
+  assert.equal(rvSrc.includes('.blur()'), false, 'Must not force blur() on buttons');
+});
+
+test('Phase 02.6.4.3.2 closure: stationary poster play button, 320px toolbar layout, non-overlapping controls, in-memory storage fallback', async () => {
+  const [appSrc, rvSrc, rvCss] = await Promise.all([
+    readFile('app.js', 'utf8'),
+    readFile('ramadan-video.js', 'utf8'),
+    readFile('ramadan-video.css', 'utf8')
+  ]);
+  // Dedicated optical play SVG with no CSS translateX offset hack
+  assert.ok(appSrc.includes('class="ramadan-play-icon"') && appSrc.includes('viewBox="0 0 32 32"'));
+  // Scoped ID selector out-specifies style.css button:not(:disabled):hover and keeps transform constant
+  assert.ok(rvCss.includes('#ramadan-poster-overlay #ramadan-play-overlay.ramadan-play-btn:not(:disabled):hover'));
+  assert.equal(rvCss.includes('scale(1.06)'), false, 'Poster play button must not scale on hover');
+  assert.equal(rvCss.includes('margin-bottom: -10px'), false, 'Timeline must not overlap toolbar via negative margin');
+  // In-memory state updates happen before storage writes so throwing storage doesn't stall UI
+  assert.ok(rvSrc.includes('savedProgress = entry;\n        lastSaveMs = now;\n        saveVideoProgress(entry, storage);'));
+  // Narrow-screen toolbar keeps controls cleanly below video in unobstructed strip
+  assert.ok(rvCss.includes('.ramadan-video-frame.rv-started .rv-controls') && rvCss.includes('position: static'));
+});
+
+test('Phase 02.6.4.3.3 closure: retry position restoration, stale error guard, unobstructed mobile playback', async () => {
+  const [rvSrc, rvCss] = await Promise.all([
+    readFile('ramadan-video.js', 'utf8'),
+    readFile('ramadan-video.css', 'utf8')
+  ]);
+  // Retry preserves lastValidTime / savedProgress and reloads clean src
+  assert.ok(rvSrc.includes('let lastValidTime =') && rvSrc.includes('video.src = videoSrc;'));
+  assert.ok(rvSrc.includes("startPlayback({ resume: true, scrollIntoTheater: Boolean(opts.scrollIntoTheater) });"));
+  // Stale error guard prevents recovered playback from flipping back to error
+  assert.ok(rvSrc.includes('lastErrorReqId === seekRequestId') && rvSrc.includes('!video.paused && video.readyState >= 3'));
+  // Mobile hides floating center overlay so the face is 100% unobstructed during play & pause
+  assert.ok(rvCss.includes('.ramadan-video-frame.rv-started .rv-center-controls') && rvCss.includes('display: none'));
+});
+
+test('Phase 02.6.4.3.4 closure: mobile ±10s transport buttons restored below video without duplicating DOM', async () => {
+  const [rvSrc, rvCss] = await Promise.all([
+    readFile('ramadan-video.js', 'utf8'),
+    readFile('ramadan-video.css', 'utf8')
+  ]);
+  // Dedicated mobile 3-row strip displays ±10s skip buttons using existing DOM
+  assert.ok(rvCss.includes('.rv-bar-left .rv-hide-xs') && rvCss.includes('display: inline-flex'));
+  assert.ok(rvCss.includes('grid-template-areas:') && rvCss.includes('"mute speed pip fs"'));
+  // Only two back/fwd button pairs exist (2 HTML attributes + 2 querySelectors = 4 matches)
+  assert.equal((rvSrc.match(/data-rv-back10/g) || []).length, 4);
+  assert.equal((rvSrc.match(/data-rv-fwd10/g) || []).length, 4);
+});
+
+test('Phase 02.6.4.3.5 closure: pointer release commits drag seek instead of cancelling before change', async () => {
+  const rvSrc = await readFile('ramadan-video.js', 'utf8');
+  // Window pointerup must NEVER cancel a valid drag before native change fires
+  assert.equal(rvSrc.includes("window.addEventListener('pointerup', onSeekCancel)"), false);
+  // Dedicated pointer capture + commit flow preserves exact drag target once per interaction
+  assert.ok(rvSrc.includes('setPointerCapture') && rvSrc.includes('commitScrubSeek'));
+  assert.ok(rvSrc.includes("seekInput?.addEventListener('pointerdown', onSeekPointerDown)"));
+  assert.ok(rvSrc.includes("seekInput?.addEventListener('pointerup', onSeekPointerUp)"));
+  assert.ok(rvSrc.includes('if (scrubCommitted)'));
+});
+
+test('Phase 02.6.4.3.6 closure: scoped window pointerup commit fallback, lostpointercapture, and touch-action', async () => {
+  const [rvSrc, rvCss] = await Promise.all([
+    readFile('ramadan-video.js', 'utf8'),
+    readFile('ramadan-video.css', 'utf8')
+  ]);
+  // Scoped window pointerup commits active drag (never globally cancels)
+  assert.equal(rvSrc.includes("window.addEventListener('pointerup', onSeekCancel)"), false);
+  assert.ok(rvSrc.includes('attachActiveScrubListeners') && rvSrc.includes('detachActiveScrubListeners'));
+  assert.ok(rvSrc.includes("window.addEventListener('pointerup', onSeekPointerUp)"));
+  assert.ok(rvSrc.includes("seekInput?.addEventListener('lostpointercapture', onSeekLostCapture)"));
+  // touch-action: none strictly on timeline range input so vertical page scroll elsewhere stays intact
+  assert.ok(rvCss.includes('.rv-seek') && rvCss.includes('touch-action: none;'));
+});
+
+test('Phase 02.6.4.4 Ramadan video download, timestamp share URLs, WhatsApp encoding, and deep-link parsing', async () => {
+  const base = 'https://sadaqahjariyah-sigma.vercel.app/?season=ramadan&foo=bar#ramadan';
+
+  // Valid timestamps round-trip cleanly and strip unrelated query params
+  for (const [input, expected] of [[0, 0], [1, 1], [270, 270], [726, 726], [727, 727], [270.9, 270]]) {
+    const url = buildRamadanShareUrl(input, base);
+    assert.equal(url.includes('season='), false, 'Must strip preview query params');
+    assert.equal(url.includes('foo='), false, 'Must strip unrelated query params');
+    assert.equal(url, `https://sadaqahjariyah-sigma.vercel.app/#ramadan?t=${expected}`);
+    const parsed = parseRamadanHash(new URL(url).hash);
+    assert.equal(parsed.page, 'ramadan');
+    assert.equal(parsed.timestampSec, expected);
+    assert.equal(parsed.invalid, false);
+  }
+
+  // Invalid / ambiguous timestamps rejected safely
+  for (const badHash of [
+    '#ramadan?t=-1',
+    '#ramadan?t=728',
+    '#ramadan?t=999999',
+    '#ramadan?t=1.5',
+    '#ramadan?t=abc',
+    '#ramadan?t=NaN',
+    '#ramadan?t=Infinity',
+    '#ramadan?t=',
+    '#ramadan?t=10&t=20'
+  ]) {
+    const parsed = parseRamadanHash(badHash);
+    assert.equal(parsed.page, 'ramadan');
+    assert.equal(parsed.timestampSec, null, `Should reject ${badHash}`);
+    assert.equal(parsed.invalid, true, `Should flag invalid for ${badHash}`);
+  }
+
+  // Share URL without timestamp emits clean #ramadan
+  assert.equal(buildRamadanShareUrl(null, base), 'https://sadaqahjariyah-sigma.vercel.app/#ramadan');
+  assert.equal(buildRamadanShareUrl(728, base), 'https://sadaqahjariyah-sigma.vercel.app/#ramadan');
+
+  // Approved Arabic share message & WhatsApp URL encoding
+  const shareUrl = 'https://sadaqahjariyah-sigma.vercel.app/#ramadan?t=270';
+  const msg = buildRamadanShareMessage(270, shareUrl);
+  assert.ok(msg.includes(`🌙 ${RAMADAN_SHARE_TITLE}`));
+  assert.ok(msg.includes('اللهم اغفر له وارحمه، واجعل قبره روضةً من رياض الجنة.'));
+  assert.ok(msg.includes('شاهد الابتهالات من الدقيقة ٤:٣٠'));
+  assert.ok(msg.includes(shareUrl));
+
+  const msgNoTs = buildRamadanShareMessage(null, 'https://sadaqahjariyah-sigma.vercel.app/#ramadan');
+  assert.equal(msgNoTs.includes('من الدقيقة'), false);
+
+  const wa = buildRamadanWhatsAppUrl(shareUrl, 270);
+  assert.ok(wa.startsWith('https://wa.me/?text='));
+  assert.ok(decodeURIComponent(wa.slice('https://wa.me/?text='.length)).includes('٤:٣٠'));
+
+  // Constants & asset registration
+  assert.equal(RAMADAN_MEDIA_FILE, 'grandfather-ramadan.mp4');
+  assert.equal(RAMADAN_DURATION_SEC, 727.38585);
+  const [buildSrc, serverSrc, swSrc] = await Promise.all([
+    readFile('build.mjs', 'utf8'),
+    readFile('server.mjs', 'utf8'),
+    readFile('sw.js', 'utf8')
+  ]);
+  assert.ok(buildSrc.includes('ramadan-share.js') && serverSrc.includes('ramadan-share.js') && swSrc.includes('ramadan-share.js'));
+});
+
+test('Phase 02.6.4.4.1 closure: fileOps contract, malformed ?t= rejection, same-route update, dialog isolation', async () => {
+  // Malformed extra '?' timestamp delimiter must be rejected
+  for (const bad of ['#ramadan?t=270?t=5', '#ramadan?t=10&t=20', '#ramadan?t=', '#ramadan?t=-1', '#ramadan?t=1.5', '#ramadan?t=728']) {
+    const res = parseRamadanHash(bad);
+    assert.equal(res.timestampSec, null, `Must reject ${bad}`);
+    assert.equal(res.invalid, true, `Must flag invalid for ${bad}`);
+  }
+  for (const good of [0, 270, 727]) {
+    const res = parseRamadanHash(`#ramadan?t=${good}`);
+    assert.equal(res.timestampSec, good);
+    assert.equal(res.invalid, false);
+  }
+
+  const appSrc = await readFile('app.js', 'utf8');
+  // Correct offline-media.js fileOps contract (no stale fileProgress/currentFile fields)
+  assert.ok(appSrc.includes('snapshot.fileOps?.[RAMADAN_MEDIA_FILE]'));
+  assert.equal(appSrc.includes('snapshot.fileProgress'), false);
+  assert.equal(/snapshot\.currentFile\b/.test(appSrc), false);
+  // Same-route deep-link preserves active video controller
+  assert.ok(appSrc.includes("if(nextPage==='ramadan'&&page==='ramadan'&&ramadanController&&$('#ramadan-video')){updateRamadanDeepLinkUI();return;}"));
+  // Removal button dynamically syncs with media events and busy op status
+  assert.ok(appSrc.includes('function syncRamadanRemoveDisabled()'));
+  // Shared dialog explicitly resets native button label without stale iconReady guard
+  assert.equal(appSrc.includes('nativeBtn.dataset.iconReady'), false);
+});
+
+test('Phase 02.6.4.5 final closure: removal focus restoration and indeterminate progressbar ARIA', async () => {
+  const appSrc = await readFile('app.js', 'utf8');
+  // Indeterminate download progress removes aria-valuenow instead of announcing misleading 0%
+  assert.ok(appSrc.includes("if (pct === null) progBar.removeAttribute('aria-valuenow');"));
+  assert.ok(appSrc.includes('aria-label="تقدم تحميل الفيديو"'));
+  // Successful removal focuses newly visible download button instead of hidden remove button
+  assert.ok(appSrc.includes("if (dlBtn && !dlBtn.hidden && !dlBtn.disabled) dlBtn.focus();"));
 });

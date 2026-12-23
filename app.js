@@ -10,6 +10,8 @@ import {iconSvg} from './icons.js';
 import {initAudioPlayer} from './audio-player.js';
 import {PLAYBACK_MODES, loadProgressMap, saveProgressMap, loadPlaybackMode, savePlaybackMode, isResumableProgress, getMostRecentResumable, getNextContinuousReading, computeRemainingSec, formatDurationAr, shouldShowCompletedBadge} from './recitation-progress.js';
 import {normalizeValidTimestamp, parseRecitationHash, buildShareUrl, buildShareMessage, buildWhatsAppUrl} from './recitation-share.js';
+import {initRamadanVideoPlayer} from './ramadan-video.js';
+import {RAMADAN_MEDIA_FILE, RAMADAN_DURATION_SEC, RAMADAN_SHARE_TITLE, parseRamadanHash, buildRamadanShareUrl, buildRamadanShareMessage, buildRamadanWhatsAppUrl} from './ramadan-share.js';
 const $=s=>document.querySelector(s),num=n=>Number(n).toLocaleString('ar-EG'),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const read=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d;}catch{return d;}};
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true;}catch{return false;}};
@@ -411,6 +413,7 @@ function syncRecitationsOffline(snapshot) {
 
 let pendingRemoveFile = null;
 let shareDialogReading = null;
+let shareDialogMode = 'recitation';
 let shareLastTrigger = null;
 let removeLastTrigger = null;
 
@@ -427,13 +430,41 @@ function openRemoveMediaDialog(file, triggerEl) {
     note.textContent = isPlayingThis ? 'هذه التلاوة قيد التشغيل الآن. أوقفها مؤقتًا قبل إزالتها.' : '';
   }
   if (confirmBtn) confirmBtn.disabled = isPlayingThis;
+  if (dialog.dataset.customCopy) {
+    delete dialog.dataset.customCopy;
+    $('#remove-media-title').textContent = 'إزالة التلاوة من الجهاز؟';
+    $('#remove-media-desc').textContent = 'ستحتاج إلى الاتصال بالإنترنت للاستماع إليها مرة أخرى ما لم تقم بتحميلها مجددًا.';
+  }
+  dialog.showModal();
+}
+
+function openRemoveVideoDialog(triggerEl) {
+  const dialog = $('#remove-media-dialog');
+  if (!dialog) return;
+  pendingRemoveFile = RAMADAN_MEDIA_FILE;
+  removeLastTrigger = triggerEl || document.activeElement;
+  dialog.dataset.customCopy = 'ramadan';
+  $('#remove-media-title').textContent = 'إزالة تحميل الفيديو؟';
+  $('#remove-media-desc').textContent = 'سيتم حذف النسخة المحفوظة من جهازك فقط، وسيظل تقدم المشاهدة محفوظًا.';
+  const note = $('#remove-media-note');
+  if (note) note.hidden = true;
+  const confirmBtn = $('#confirm-remove-media');
+  if (confirmBtn) confirmBtn.disabled = false;
   dialog.showModal();
 }
 
 function updateShareDialogUrls() {
-  if (!shareDialogReading) return;
   const useTs = Boolean($('#share-with-ts')?.checked);
   const tsVal = useTs ? Number($('#share-with-ts')?.dataset.ts || 0) : null;
+  if (shareDialogMode === 'ramadan') {
+    const url = buildRamadanShareUrl(tsVal);
+    const waLink = $('#share-whatsapp-link');
+    if (waLink) waLink.href = buildRamadanWhatsAppUrl(url, tsVal);
+    const urlInput = $('#share-url-input');
+    if (urlInput) urlInput.value = url;
+    return;
+  }
+  if (!shareDialogReading) return;
   const url = buildShareUrl(shareDialogReading, tsVal);
   const waLink = $('#share-whatsapp-link');
   if (waLink) waLink.href = buildWhatsAppUrl(shareDialogReading, url);
@@ -441,11 +472,60 @@ function updateShareDialogUrls() {
   if (urlInput) urlInput.value = url;
 }
 
+function openRamadanShareDialog(triggerEl) {
+  const dialog = $('#share-dialog');
+  if (!dialog) return;
+  shareDialogMode = 'ramadan';
+  shareDialogReading = null;
+  shareLastTrigger = triggerEl || document.activeElement;
+  $('#share-dialog-title').textContent = 'مشاركة الابتهالات';
+  $('#share-track-name').textContent = RAMADAN_SHARE_TITLE;
+  $('#share-feedback').textContent = '';
+  $('#share-manual-copy').hidden = true;
+
+  const st = ramadanController?.getState?.();
+  const saved = ramadanController?.getSavedProgress?.();
+  const videoEl = $('#ramadan-video');
+  const isActive = Boolean(st?.hasStarted && videoEl && Number.isFinite(videoEl.currentTime) && videoEl.currentTime >= 1);
+  const curPos = isActive
+    ? Math.floor(videoEl.currentTime)
+    : (saved && !saved.completed && saved.currentTime >= 5 && saved.currentTime < RAMADAN_DURATION_SEC - 1 ? Math.floor(saved.currentTime) : 0);
+
+  const tsWrap = $('#share-ts-wrap');
+  const tsCheck = $('#share-with-ts');
+  const tsLabel = $('#share-ts-label');
+  const validTs = curPos >= 1 ? normalizeValidTimestamp(curPos, RAMADAN_DURATION_SEC) : null;
+  if (validTs !== null) {
+    tsWrap.hidden = false;
+    tsCheck.checked = false;
+    tsCheck.dataset.ts = String(validTs);
+    tsLabel.textContent = isActive
+      ? `المشاركة من الوقت الحالي (${formatDurationAr(validTs)})`
+      : `المشاركة من آخر موضع محفوظ (${formatDurationAr(validTs)})`;
+  } else {
+    tsWrap.hidden = true;
+    tsCheck.checked = false;
+    tsCheck.dataset.ts = '';
+  }
+
+  const nativeBtn = $('#share-native-btn');
+  nativeBtn.hidden = typeof navigator.share !== 'function';
+  nativeBtn.innerHTML = `${iconSvg('share')}<span>مشاركة الابتهالات</span>`;
+  const copyBtn = $('#share-copy-btn');
+  if (copyBtn) copyBtn.innerHTML = `${iconSvg('copy')}<span>نسخ الرابط</span>`;
+  const waBtn = $('#share-whatsapp-link');
+  if (waBtn) waBtn.innerHTML = `${iconSvg('whatsapp')}<span>مشاركة عبر واتساب</span>`;
+  updateShareDialogUrls();
+  dialog.showModal();
+}
+
 function openShareDialog(reading, triggerEl) {
   const dialog = $('#share-dialog');
   if (!dialog || !reading) return;
+  shareDialogMode = 'recitation';
   shareDialogReading = reading;
   shareLastTrigger = triggerEl || document.activeElement;
+  $('#share-dialog-title').textContent = 'مشاركة التلاوة';
   $('#share-track-name').textContent = reading.title;
   $('#share-feedback').textContent = '';
   $('#share-manual-copy').hidden = true;
@@ -473,20 +553,11 @@ function openShareDialog(reading, triggerEl) {
 
   const nativeBtn = $('#share-native-btn');
   nativeBtn.hidden = typeof navigator.share !== 'function';
-  if (!nativeBtn.dataset.iconReady) {
-    nativeBtn.dataset.iconReady = '1';
-    nativeBtn.innerHTML = `${iconSvg('share')}<span>مشاركة التلاوة</span>`;
-  }
+  nativeBtn.innerHTML = `${iconSvg('share')}<span>مشاركة التلاوة</span>`;
   const copyBtn = $('#share-copy-btn');
-  if (copyBtn && !copyBtn.dataset.iconReady) {
-    copyBtn.dataset.iconReady = '1';
-    copyBtn.innerHTML = `${iconSvg('copy')}<span>نسخ الرابط</span>`;
-  }
+  if (copyBtn) copyBtn.innerHTML = `${iconSvg('copy')}<span>نسخ الرابط</span>`;
   const waBtn = $('#share-whatsapp-link');
-  if (waBtn && !waBtn.dataset.iconReady) {
-    waBtn.dataset.iconReady = '1';
-    waBtn.innerHTML = `${iconSvg('whatsapp')}<span>مشاركة عبر واتساب</span>`;
-  }
+  if (waBtn) waBtn.innerHTML = `${iconSvg('whatsapp')}<span>مشاركة عبر واتساب</span>`;
   updateShareDialogUrls();
   dialog.showModal();
 }
@@ -501,6 +572,31 @@ $('#confirm-remove-media')?.addEventListener('click', async () => {
   $('#remove-media-dialog')?.close();
   if (!file) { removeLastTrigger?.focus?.(); return; }
   // Recheck active playback immediately before deletion
+  if (file === RAMADAN_MEDIA_FILE) {
+    const v = $('#ramadan-video');
+    if (v && !v.paused && !v.ended) {
+      const errEl = $('#ramadan-dl-err');
+      if (errEl) errEl.textContent = 'الفيديو قيد التشغيل الآن. أوقفه مؤقتًا قبل إزالته.';
+      removeLastTrigger?.focus?.();
+      return;
+    }
+    const result = await removeSingleMediaFile(file);
+    if (!result?.ok) {
+      const errEl = $('#ramadan-dl-err');
+      if (errEl) errEl.textContent = result?.error || 'تعذّرت إزالة الفيديو من الجهاز.';
+      if (removeLastTrigger && removeLastTrigger.isConnected && !removeLastTrigger.hidden && !removeLastTrigger.disabled) {
+        removeLastTrigger.focus();
+      } else {
+        $('#ramadan-dl-btn')?.focus?.();
+      }
+      return;
+    }
+    // After successful removal, the remove button is hidden; focus the newly visible download button
+    const dlBtn = $('#ramadan-dl-btn');
+    if (dlBtn && !dlBtn.hidden && !dlBtn.disabled) dlBtn.focus();
+    else $('#ramadan-share-btn')?.focus?.();
+    return;
+  }
   if (playing === './' + file && !$('#audio')?.paused && !$('#audio')?.ended) {
     const errEl = document.querySelector(`[data-rec-dl-err="${file}"]`);
     if (errEl) errEl.textContent = 'هذه التلاوة قيد التشغيل الآن. أوقفها مؤقتًا قبل إزالتها.';
@@ -526,9 +622,19 @@ $('#share-dialog')?.addEventListener('click', event => {
 });
 $('#share-with-ts')?.addEventListener('change', updateShareDialogUrls);
 $('#share-native-btn')?.addEventListener('click', async () => {
-  if (!shareDialogReading) return;
   const useTs = Boolean($('#share-with-ts')?.checked);
-  const url = buildShareUrl(shareDialogReading, useTs ? Number($('#share-with-ts')?.dataset.ts || 0) : null);
+  const rawTs = useTs ? Number($('#share-with-ts')?.dataset.ts || 0) : null;
+  if (shareDialogMode === 'ramadan') {
+    const url = buildRamadanShareUrl(rawTs);
+    try {
+      await navigator.share({ title: RAMADAN_SHARE_TITLE, text: buildRamadanShareMessage(rawTs), url });
+    } catch (err) {
+      if (err?.name !== 'AbortError') $('#share-feedback').textContent = 'تعذّرت المشاركة المباشرة. يمكنك نسخ الرابط.';
+    }
+    return;
+  }
+  if (!shareDialogReading) return;
+  const url = buildShareUrl(shareDialogReading, rawTs);
   try {
     await navigator.share({ title: shareDialogReading.title, text: buildShareMessage(shareDialogReading), url });
   } catch (err) {
@@ -536,12 +642,15 @@ $('#share-native-btn')?.addEventListener('click', async () => {
   }
 });
 $('#share-copy-btn')?.addEventListener('click', async () => {
-  if (!shareDialogReading) return;
   const useTs = Boolean($('#share-with-ts')?.checked);
-  const url = buildShareUrl(shareDialogReading, useTs ? Number($('#share-with-ts')?.dataset.ts || 0) : null);
+  const rawTs = useTs ? Number($('#share-with-ts')?.dataset.ts || 0) : null;
+  const url = shareDialogMode === 'ramadan'
+    ? buildRamadanShareUrl(rawTs)
+    : (shareDialogReading ? buildShareUrl(shareDialogReading, rawTs) : '');
+  if (!url) return;
   try {
     await navigator.clipboard.writeText(url);
-    $('#share-feedback').textContent = 'تم نسخ الرابط بنجاح';
+    $('#share-feedback').textContent = 'تم نسخ الرابط';
   } catch {
     $('#share-manual-copy').hidden = false;
     const inp = $('#share-url-input');
@@ -550,8 +659,283 @@ $('#share-copy-btn')?.addEventListener('click', async () => {
     $('#share-feedback').textContent = 'انسخ الرابط يدويًا من المربع أعلاه';
   }
 });
-function ramadanPage(){
-  return heading('ابتهالات رمضان', '') + `<section class="content-card"><h2>الحاج حسن الشافعي</h2><video controls playsinline preload="none" aria-label="الحاج حسن الشافعي" style="width:100%;max-height:60vh" src="./grandfather-ramadan.mp4"></video></section>`;
+const RAMADAN_VIDEO_FILE = './grandfather-ramadan.mp4';
+const RAMADAN_POSTER_FILE = './ramadan-video-poster.webp';
+let ramadanController = null;
+
+function ramadanPage() {
+  return `<div class="ramadan-page">
+    <section class="ramadan-hero" id="ramadan-hero" aria-labelledby="ramadan-title">
+      <div class="ramadan-hero-art-wrap" aria-hidden="true">
+        <img class="ramadan-hero-art" id="ramadan-hero-art" src="./ramadan-card.webp" alt="" decoding="async">
+        <div class="ramadan-hero-scrim"></div>
+      </div>
+      <div class="ramadan-hero-body">
+        <span class="ramadan-hero-eyebrow">${iconSvg('crescent')}<span>من ذكرياتنا الرمضانية</span></span>
+        <h1 class="ramadan-hero-title" id="ramadan-title">ابتهالات رمضان</h1>
+        <p class="ramadan-hero-subtitle">بصوت الحاج حسن الشافعي رحمه الله</p>
+        <p class="ramadan-hero-dua">اللهم اغفر له وارحمه، واجعل قبره روضةً من رياض الجنة.</p>
+        <div class="ramadan-hero-footer">
+          <button type="button" class="ramadan-hero-cta" id="ramadan-start-btn" data-ramadan-state="idle">
+            ${iconSvg('play')}
+            <span id="ramadan-start-label">ابدأ المشاهدة</span>
+          </button>
+          <span class="ramadan-duration-pill" aria-label="مدة التسجيل اثنتا عشرة دقيقة وسبع ثوانٍ">المدة: <span dir="ltr">١٢:٠٧</span></span>
+          <span class="ramadan-completed-badge" id="ramadan-completed-badge" hidden></span>
+        </div>
+      </div>
+    </section>
+
+    <section class="ramadan-resume" id="ramadan-resume-panel" aria-label="أكمل المشاهدة" hidden>
+      <div class="ramadan-resume-info">
+        <span class="ramadan-resume-eyebrow">أكمل المشاهدة</span>
+        <h2 class="ramadan-resume-title">ابتهالات رمضان</h2>
+        <div class="ramadan-resume-meta">
+          <span><span id="rv-resume-cur" dir="ltr">٠:٠٠</span> من <span id="rv-resume-dur" dir="ltr">١٢:٠٧</span></span>
+          <span id="rv-resume-rem">متبقي ١٢:٠٧</span>
+        </div>
+        <div class="ramadan-resume-progress" aria-hidden="true">
+          <div class="ramadan-resume-progress-fill" id="rv-resume-fill"></div>
+        </div>
+      </div>
+      <div class="ramadan-resume-actions">
+        <button type="button" class="ramadan-resume-btn" id="rv-resume-continue">متابعة المشاهدة</button>
+        <button type="button" class="ramadan-restart-btn" id="rv-resume-restart">البدء من البداية</button>
+      </div>
+    </section>
+
+    <section class="ramadan-theater-section" aria-label="مشغل ابتهالات رمضان">
+      <div class="ramadan-theater" id="ramadan-theater">
+        <div class="ramadan-video-frame" id="ramadan-video-frame">
+          <video id="ramadan-video" class="ramadan-video" controls playsinline preload="none" poster="${RAMADAN_POSTER_FILE}" src="${RAMADAN_VIDEO_FILE}" aria-label="ابتهالات رمضان بصوت الحاج حسن الشافعي رحمه الله"></video>
+          <div class="ramadan-poster-overlay" id="ramadan-poster-overlay">
+            <span class="ramadan-fallback-label" id="ramadan-fallback-label" hidden>ابتهالات رمضان — الحاج حسن الشافعي</span>
+            <button type="button" class="ramadan-play-btn" id="ramadan-play-overlay" aria-label="تشغيل ابتهالات رمضان">
+              <svg class="ramadan-play-icon" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><polygon points="11.5,8.2 24.5,16 11.5,23.8" fill="currentColor"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+      <div class="ramadan-status-bar">
+        <span class="ramadan-status-text" id="ramadan-status-text" role="status" aria-live="polite">الحاج حسن الشافعي · ابتهالات رمضان المباركة</span>
+        <span class="ramadan-status-duration" dir="ltr">١٢:٠٧</span>
+      </div>
+    </section>
+
+    <div class="ramadan-deeplink-bar" id="ramadan-deeplink-bar" hidden>
+      <button type="button" class="ramadan-deeplink-cta" id="ramadan-deeplink-btn">
+        ${iconSvg('play')}<span id="ramadan-deeplink-label">المشاهدة من ٠:٠٠</span>
+      </button>
+    </div>
+
+    <section class="ramadan-actions-grid" aria-label="التحميل والمشاركة">
+      <article class="ramadan-action-card" id="ramadan-dl-card">
+        <div>
+          <div class="ramadan-action-head">
+            <h2 class="ramadan-action-title">${iconSvg('download')}<span>المشاهدة بدون إنترنت</span></h2>
+            <span class="ramadan-dl-badge" id="ramadan-dl-badge" hidden>${iconSvg('checkCircle')}<span>متاح بدون إنترنت</span></span>
+          </div>
+          <p class="ramadan-action-desc">احتفظ بالابتهالات على جهازك وشاهدها في أي وقت.</p>
+        </div>
+        <div class="ramadan-dl-size" id="ramadan-dl-size">${esc(formatBytesAr(34751302))}</div>
+        <div class="ramadan-dl-progress-wrap" id="ramadan-dl-progress-wrap" hidden>
+          <div class="ramadan-dl-track" role="progressbar" aria-label="تقدم تحميل الفيديو" aria-valuemin="0" aria-valuemax="100" id="ramadan-dl-progressbar">
+            <div class="ramadan-dl-fill" id="ramadan-dl-fill"></div>
+          </div>
+          <span class="ramadan-dl-meta" id="ramadan-dl-meta">جارٍ تحميل الفيديو...</span>
+        </div>
+        <p class="ramadan-dl-err" id="ramadan-dl-err" role="alert"></p>
+        <div class="ramadan-action-btns">
+          <button type="button" class="ramadan-action-primary" id="ramadan-dl-btn">${iconSvg('download')}<span>تحميل الفيديو</span></button>
+          <button type="button" class="ramadan-action-remove" id="ramadan-remove-btn" hidden>${iconSvg('trash')}<span>إزالة التحميل</span></button>
+        </div>
+      </article>
+
+      <article class="ramadan-action-card" id="ramadan-share-card">
+        <div>
+          <h2 class="ramadan-action-title">${iconSvg('share')}<span>شارك الابتهالات</span></h2>
+          <p class="ramadan-action-desc">شارك هذه الابتهالات مع من تحب.</p>
+        </div>
+        <div class="ramadan-action-btns">
+          <button type="button" class="ramadan-action-primary" id="ramadan-share-btn">${iconSvg('share')}<span>مشاركة الابتهالات</span></button>
+        </div>
+      </article>
+    </section>
+
+    <a class="ramadan-related" href="#recitations" aria-label="الانتقال إلى تلاوات جدي">
+      <img class="ramadan-related-art" src="./recitations-card.webp" alt="" loading="lazy" decoding="async" aria-hidden="true">
+      <div class="ramadan-related-body">
+        <span class="ramadan-related-eyebrow">المزيد من التسجيلات</span>
+        <h2 class="ramadan-related-title">تلاوات جدي</h2>
+        <p class="ramadan-related-desc">استمع إلى تلاوات القرآن الكريم بصوت جدي رحمه الله.</p>
+        <span class="ramadan-related-cta">${iconSvg('mic')}<span>استمع إلى التلاوات</span></span>
+      </div>
+    </a>
+  </div>`;
+}
+
+let ramadanVideoEventsCleanup = null;
+
+function cleanupRamadanPage() {
+  if (typeof ramadanVideoEventsCleanup === 'function') {
+    const fn = ramadanVideoEventsCleanup;
+    ramadanVideoEventsCleanup = null;
+    fn();
+  }
+  if (ramadanController) {
+    const ctrl = ramadanController;
+    ramadanController = null;
+    ctrl.dispose();
+  }
+}
+
+function updateRamadanDeepLinkUI() {
+  const parsed = parseRamadanHash(location.hash, RAMADAN_DURATION_SEC);
+  const dlBar = $('#ramadan-deeplink-bar');
+  const dlCta = $('#ramadan-deeplink-btn');
+  const dlLabel = $('#ramadan-deeplink-label');
+  if (!dlBar || !dlCta || !dlLabel) return;
+  if (parsed.timestampSec !== null) {
+    dlBar.hidden = false;
+    dlLabel.textContent = `المشاهدة من ${formatDurationAr(parsed.timestampSec)}`;
+    dlCta.setAttribute('aria-label', `المشاهدة من ${formatDurationAr(parsed.timestampSec)}`);
+    dlCta.onclick = () => ramadanController?.playAtTimestamp(parsed.timestampSec);
+  } else {
+    dlBar.hidden = true;
+    dlCta.onclick = null;
+  }
+}
+
+function syncRamadanRemoveDisabled() {
+  const rmBtn = $('#ramadan-remove-btn');
+  if (!rmBtn || rmBtn.hidden) return;
+  const v = $('#ramadan-video');
+  const opStatus = getOfflineMediaState().fileOps?.[RAMADAN_MEDIA_FILE]?.status;
+  const activeMedia = Boolean(v && !v.paused && !v.ended);
+  const busyOp = opStatus === 'downloading' || opStatus === 'removing';
+  rmBtn.disabled = activeMedia || busyOp;
+}
+
+function syncRamadanOffline(snapshot) {
+  const card = $('#ramadan-dl-card');
+  if (!card || !snapshot) return;
+  const saved = Boolean(snapshot.filesStatus?.[RAMADAN_MEDIA_FILE]);
+  const op = snapshot.fileOps?.[RAMADAN_MEDIA_FILE] || { status: 'idle', percent: 0, receivedBytes: 0, error: '' };
+  const isDownloading = op.status === 'downloading';
+  const isRemoving = op.status === 'removing';
+  const isError = op.status === 'error';
+  const badge = $('#ramadan-dl-badge');
+  const progWrap = $('#ramadan-dl-progress-wrap');
+  const progBar = $('#ramadan-dl-progressbar');
+  const progFill = $('#ramadan-dl-fill');
+  const progMeta = $('#ramadan-dl-meta');
+  const dlBtn = $('#ramadan-dl-btn');
+  const rmBtn = $('#ramadan-remove-btn');
+  const errEl = $('#ramadan-dl-err');
+
+  if (badge) badge.hidden = !saved || isDownloading || isRemoving;
+  if (progWrap) progWrap.hidden = !isDownloading;
+  if (isDownloading) {
+    const pct = Number.isFinite(op.percent) ? Math.max(0, Math.min(100, op.percent)) : null;
+    if (progFill) {
+      progFill.classList.toggle('indeterminate', pct === null);
+      progFill.style.width = pct === null ? '' : `${pct}%`;
+    }
+    if (progBar) {
+      progBar.setAttribute('aria-label', 'تقدم تحميل الفيديو');
+      if (pct === null) progBar.removeAttribute('aria-valuenow');
+      else progBar.setAttribute('aria-valuenow', String(pct));
+    }
+    if (progMeta) {
+      const sizeTxt = op.receivedBytes > 0
+        ? ` · ${formatBytesAr(op.receivedBytes)} من ${formatBytesAr(OFFLINE_MEDIA.find(m => m.file === RAMADAN_MEDIA_FILE)?.bytes || 34751302)}`
+        : '';
+      progMeta.textContent = pct === null ? `جارٍ تحميل الفيديو...${sizeTxt}` : `جارٍ تحميل الفيديو... (${num(pct)}٪)${sizeTxt}`;
+    }
+    if (dlBtn) {
+      dlBtn.hidden = false;
+      dlBtn.disabled = true;
+      dlBtn.innerHTML = `${iconSvg('download')}<span>جارٍ التحميل...</span>`;
+    }
+    if (rmBtn) rmBtn.hidden = true;
+    if (errEl) errEl.textContent = '';
+    return;
+  }
+
+  if (dlBtn) {
+    dlBtn.hidden = saved;
+    dlBtn.disabled = isRemoving;
+    dlBtn.innerHTML = `${iconSvg('download')}<span>${isError ? 'إعادة المحاولة' : 'تحميل الفيديو'}</span>`;
+  }
+  if (rmBtn) {
+    rmBtn.hidden = !saved;
+    if (isRemoving) {
+      rmBtn.disabled = true;
+      rmBtn.innerHTML = `${iconSvg('trash')}<span>جارٍ الإزالة...</span>`;
+    } else {
+      rmBtn.innerHTML = `${iconSvg('trash')}<span>إزالة التحميل</span>`;
+      syncRamadanRemoveDisabled();
+    }
+  }
+  if (errEl) {
+    if (isError && op.error) {
+      errEl.textContent = /quota|مساحة/i.test(op.error)
+        ? 'لا توجد مساحة كافية على جهازك.'
+        : op.error;
+    } else {
+      errEl.textContent = '';
+    }
+  }
+}
+
+function bindRamadanPage() {
+  cleanupRamadanPage();
+  ramadanController = initRamadanVideoPlayer({
+    videoSrc: RAMADAN_VIDEO_FILE,
+    posterSrc: RAMADAN_POSTER_FILE
+  });
+
+  const v = $('#ramadan-video');
+  const onMediaState = () => syncRamadanRemoveDisabled();
+  if (v) {
+    v.addEventListener('play', onMediaState);
+    v.addEventListener('playing', onMediaState);
+    v.addEventListener('waiting', onMediaState);
+    v.addEventListener('pause', onMediaState);
+    v.addEventListener('ended', onMediaState);
+    ramadanVideoEventsCleanup = () => {
+      v.removeEventListener('play', onMediaState);
+      v.removeEventListener('playing', onMediaState);
+      v.removeEventListener('waiting', onMediaState);
+      v.removeEventListener('pause', onMediaState);
+      v.removeEventListener('ended', onMediaState);
+    };
+  }
+
+  const dlBtn = $('#ramadan-dl-btn');
+  if (dlBtn) {
+    dlBtn.onclick = async () => {
+      const errEl = $('#ramadan-dl-err');
+      if (errEl) errEl.textContent = '';
+      if (!navigator.onLine) {
+        if (errEl) errEl.textContent = 'لا يوجد اتصال بالإنترنت حاليًا.';
+        return;
+      }
+      const res = await downloadSingleMediaFile(RAMADAN_MEDIA_FILE);
+      if (!res?.ok && errEl) {
+        errEl.textContent = /quota|مساحة/i.test(res?.error || '')
+          ? 'لا توجد مساحة كافية على جهازك.'
+          : (res?.error || 'تعذّر تحميل الفيديو. حاول مرة أخرى.');
+      }
+    };
+  }
+  const rmBtn = $('#ramadan-remove-btn');
+  if (rmBtn) rmBtn.onclick = () => openRemoveVideoDialog(rmBtn);
+  const shareBtn = $('#ramadan-share-btn');
+  if (shareBtn) shareBtn.onclick = () => openRamadanShareDialog(shareBtn);
+
+  updateRamadanDeepLinkUI();
+  syncRamadanOffline(getOfflineMediaState());
 }
 
 function isRamadanHeroSeason(season = document.documentElement.dataset.season) {
@@ -811,7 +1195,7 @@ window.addEventListener('hashchange', event => {
   if (history.state === null && new URL(event.oldURL).origin === location.origin) history.replaceState({appBack:true}, '');
 });
 
-async function render(){const parsedRec=parseRecitationHash(location.hash,familyReadings);const parts=location.hash.slice(1).split('?')[0].split('/');page=parts[0]||'home';$('.back-row').hidden=page==='home';if(!['home','quran','azkar','dua','tasbih','prayer','qibla','recitations','ramadan'].includes(page))page='home';nav.syncActiveRoute(page);$('#main').innerHTML=page==='home'?home():page==='ramadan'?ramadanPage():page==='recitations'?familyReadingsPage():page==='quran'?heading('القرآن الكريم','كلام الله، نورٌ يهدي القلوب.')+'<div class="empty" role="status">جارٍ تحميل المصحف الكريم…</div>':page==='dua'?heading('الدعاء حياة','اللهم تقبّل دعاءنا، وارحم أحبتنا.')+`<section class="content-card"><h2>دعاء بصوت جدي</h2><p>من دعائه في الصلاة · ٣:٤٥</p><button class="secondary" data-recording="grandfather-dua.mp3" data-title="دعاء في الصلاة">استمع للدعاء ▷</button></section><label class="dua-filter">موضوع الدعاء <select id="dua-topic"><option value="">كل الأدعية</option>${[...new Set(duas.map(d=>d.topic))].map(t=>'<option>'+t+'</option>').join('')}</select></label><div id="dua-results">${duaCards(duas)}</div>`:page==='azkar'?azkarView():page==='prayer'?prayerView():page==='qibla'?qiblaView():tasbihView();window.scrollTo({top:0});const reading = page==='recitations' && !parsedRec.trackId && familyReadings.find(r=>r.surah===Number(parts[1]));if(reading){const hash=location.hash;try{await loadQuran();if(location.hash===hash)showPassage(reading,Number(parts[2]));}catch(error){if(location.hash===hash)$('#main').innerHTML='<p role="alert">'+esc(error.message)+'</p><button class="secondary" id="retry">إعادة المحاولة</button>';if(location.hash===hash)$('#retry').onclick=render;}return;}if(page==='quran'){const currentHash=location.hash;try{await loadQuran();if(location.hash!==currentHash)return;const s=Number(parts[1]);if(s>=1&&s<=114){showSurah(s,Number(parts[2])||0);}else showIndex();}catch(e){if(location.hash===currentHash){$('#main').innerHTML=heading('القرآن الكريم','')+`<div class="empty"><p>${esc(e.message)}</p><button class="primary" id="retry">إعادة المحاولة</button></div>`;$('#retry').onclick=render;}}}if(page==='dua') $('#dua-topic').onchange = event => { const topic = event.target.value; $('#dua-results').innerHTML = duaCards(topic ? duas.filter(d => d.topic === topic) : duas); };if(page==='home'){renderOfflineMediaCard(getOfflineMediaState());const toggleBtn=$('#home-recitation-toggle');if(toggleBtn)toggleBtn.onclick=toggleHomeRecitation;syncHomeRecitationCard();}if(page==='recitations'){const startBtn=$('#rec-start-btn');if(startBtn&&familyReadings[0])startBtn.onclick=()=>{const r=familyReadings[0],src='./'+r.file;if(playing===src){const st=player.getState().state;if(st==='loading'||st==='buffering')return;if(st==='error'){player.retry();return;}player.togglePlayPause();}else playReadingWithResume(r);};document.querySelectorAll('[data-rec-toggle]').forEach(btn=>btn.onclick=()=>{const r=familyReadings.find(item=>item.file===btn.dataset.recToggle);if(!r)return;const src='./'+r.file;if(playing===src){const st=player.getState().state;if(st==='error')player.retry();else player.togglePlayPause();}else playReadingWithResume(r);});document.querySelectorAll('[data-rec-restart]').forEach(btn=>btn.onclick=()=>{const r=familyReadings.find(item=>item.id===btn.dataset.recRestart);if(r)playReadingWithResume(r,{restart:true});});const contBtn=$('#rec-continue-btn');if(contBtn)contBtn.onclick=()=>{const r=familyReadings.find(item=>item.id===contBtn.dataset.continueId);if(!r)return;const src='./'+r.file;if(playing===src){const st=player.getState().state;if(st==='loading'||st==='buffering')return;if(st==='error'){player.retry();return;}player.togglePlayPause();}else playReadingWithResume(r);};const contRst=$('#rec-continue-restart');if(contRst)contRst.onclick=()=>{const r=familyReadings.find(item=>item.id===contRst.dataset.restartId);if(r)playReadingWithResume(r,{restart:true});};document.querySelectorAll('[data-playback-mode]').forEach(btn=>btn.onclick=()=>{const m=btn.dataset.playbackMode;if(!PLAYBACK_MODES.includes(m))return;playbackMode=m;savePlaybackMode(m);document.querySelectorAll('[data-playback-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.playbackMode===m)));});document.querySelectorAll('[data-rec-dl]').forEach(btn=>btn.onclick=()=>{const file=btn.dataset.recDl;const snap=getOfflineMediaState();if(snap.filesStatus?.[file]){openRemoveMediaDialog(file,btn);}else{downloadSingleMediaFile(file);}});document.querySelectorAll('[data-rec-share]').forEach(btn=>btn.onclick=()=>{const r=familyReadings.find(item=>item.id===btn.dataset.recShare);if(r)openShareDialog(r,btn);});if(parsedRec.reading){const targetCard=document.querySelector(`[data-rec-id="${parsedRec.reading.id}"]`);if(targetCard){targetCard.classList.add('rec-highlight');if(parsedRec.timestampSec!==null){const dlCta=document.createElement('button');dlCta.type='button';dlCta.className='rec-deeplink-cta';dlCta.innerHTML=`${MEDIA_PLAY_ICON}<span>الاستماع من ${esc(formatDurationAr(parsedRec.timestampSec))}</span>`;dlCta.onclick=()=>playTrack('./'+parsedRec.reading.file,parsedRec.reading.title,'بصوت جدي',{initialTime:parsedRec.timestampSec,forceRestart:parsedRec.timestampSec===0});targetCard.querySelector('.rec-card-foot')?.prepend(dlCta);}setTimeout(()=>{targetCard.scrollIntoView({block:'center',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});},120);setTimeout(()=>targetCard.classList.remove('rec-highlight'),3500);}}syncRecitationsProgressUI(player.getState());syncRecitationsLibrary(player.getState());syncRecitationsOffline(getOfflineMediaState());}if(page==='azkar')bindAzkar();if(page==='tasbih')bindTasbih();if(page==='prayer')bindPrayer();if(page==='qibla')bindQibla();}
+async function render(){const parsedRec=parseRecitationHash(location.hash,familyReadings);const parts=location.hash.slice(1).split('?')[0].split('/');const nextPage=['home','quran','azkar','dua','tasbih','prayer','qibla','recitations','ramadan'].includes(parts[0]||'home')?(parts[0]||'home'):'home';if(nextPage==='ramadan'&&page==='ramadan'&&ramadanController&&$('#ramadan-video')){updateRamadanDeepLinkUI();return;}cleanupRamadanPage();page=nextPage;$('.back-row').hidden=page==='home';document.body.classList.toggle('ramadan-page-active',page==='ramadan');nav.syncActiveRoute(page);$('#main').innerHTML=page==='home'?home():page==='ramadan'?ramadanPage():page==='recitations'?familyReadingsPage():page==='quran'?heading('القرآن الكريم','كلام الله، نورٌ يهدي القلوب.')+'<div class="empty" role="status">جارٍ تحميل المصحف الكريم…</div>':page==='dua'?heading('الدعاء حياة','اللهم تقبّل دعاءنا، وارحم أحبتنا.')+`<section class="content-card"><h2>دعاء بصوت جدي</h2><p>من دعائه في الصلاة · ٣:٤٥</p><button class="secondary" data-recording="grandfather-dua.mp3" data-title="دعاء في الصلاة">استمع للدعاء ▷</button></section><label class="dua-filter">موضوع الدعاء <select id="dua-topic"><option value="">كل الأدعية</option>${[...new Set(duas.map(d=>d.topic))].map(t=>'<option>'+t+'</option>').join('')}</select></label><div id="dua-results">${duaCards(duas)}</div>`:page==='azkar'?azkarView():page==='prayer'?prayerView():page==='qibla'?qiblaView():tasbihView();window.scrollTo({top:0});if(page==='ramadan'){bindRamadanPage();return;}const reading = page==='recitations' && !parsedRec.trackId && familyReadings.find(r=>r.surah===Number(parts[1]));if(reading){const hash=location.hash;try{await loadQuran();if(location.hash===hash)showPassage(reading,Number(parts[2]));}catch(error){if(location.hash===hash)$('#main').innerHTML='<p role="alert">'+esc(error.message)+'</p><button class="secondary" id="retry">إعادة المحاولة</button>';if(location.hash===hash)$('#retry').onclick=render;}return;}if(page==='quran'){const currentHash=location.hash;try{await loadQuran();if(location.hash!==currentHash)return;const s=Number(parts[1]);if(s>=1&&s<=114){showSurah(s,Number(parts[2])||0);}else showIndex();}catch(e){if(location.hash===currentHash){$('#main').innerHTML=heading('القرآن الكريم','')+`<div class="empty"><p>${esc(e.message)}</p><button class="primary" id="retry">إعادة المحاولة</button></div>`;$('#retry').onclick=render;}}}if(page==='dua') $('#dua-topic').onchange = event => { const topic = event.target.value; $('#dua-results').innerHTML = duaCards(topic ? duas.filter(d => d.topic === topic) : duas); };if(page==='home'){renderOfflineMediaCard(getOfflineMediaState());const toggleBtn=$('#home-recitation-toggle');if(toggleBtn)toggleBtn.onclick=toggleHomeRecitation;syncHomeRecitationCard();}if(page==='recitations'){const startBtn=$('#rec-start-btn');if(startBtn&&familyReadings[0])startBtn.onclick=()=>{const r=familyReadings[0],src='./'+r.file;if(playing===src){const st=player.getState().state;if(st==='loading'||st==='buffering')return;if(st==='error'){player.retry();return;}player.togglePlayPause();}else playReadingWithResume(r);};document.querySelectorAll('[data-rec-toggle]').forEach(btn=>btn.onclick=()=>{const r=familyReadings.find(item=>item.file===btn.dataset.recToggle);if(!r)return;const src='./'+r.file;if(playing===src){const st=player.getState().state;if(st==='error')player.retry();else player.togglePlayPause();}else playReadingWithResume(r);});document.querySelectorAll('[data-rec-restart]').forEach(btn=>btn.onclick=()=>{const r=familyReadings.find(item=>item.id===btn.dataset.recRestart);if(r)playReadingWithResume(r,{restart:true});});const contBtn=$('#rec-continue-btn');if(contBtn)contBtn.onclick=()=>{const r=familyReadings.find(item=>item.id===contBtn.dataset.continueId);if(!r)return;const src='./'+r.file;if(playing===src){const st=player.getState().state;if(st==='loading'||st==='buffering')return;if(st==='error'){player.retry();return;}player.togglePlayPause();}else playReadingWithResume(r);};const contRst=$('#rec-continue-restart');if(contRst)contRst.onclick=()=>{const r=familyReadings.find(item=>item.id===contRst.dataset.restartId);if(r)playReadingWithResume(r,{restart:true});};document.querySelectorAll('[data-playback-mode]').forEach(btn=>btn.onclick=()=>{const m=btn.dataset.playbackMode;if(!PLAYBACK_MODES.includes(m))return;playbackMode=m;savePlaybackMode(m);document.querySelectorAll('[data-playback-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.playbackMode===m)));});document.querySelectorAll('[data-rec-dl]').forEach(btn=>btn.onclick=()=>{const file=btn.dataset.recDl;const snap=getOfflineMediaState();if(snap.filesStatus?.[file]){openRemoveMediaDialog(file,btn);}else{downloadSingleMediaFile(file);}});document.querySelectorAll('[data-rec-share]').forEach(btn=>btn.onclick=()=>{const r=familyReadings.find(item=>item.id===btn.dataset.recShare);if(r)openShareDialog(r,btn);});if(parsedRec.reading){const targetCard=document.querySelector(`[data-rec-id="${parsedRec.reading.id}"]`);if(targetCard){targetCard.classList.add('rec-highlight');if(parsedRec.timestampSec!==null){const dlCta=document.createElement('button');dlCta.type='button';dlCta.className='rec-deeplink-cta';dlCta.innerHTML=`${MEDIA_PLAY_ICON}<span>الاستماع من ${esc(formatDurationAr(parsedRec.timestampSec))}</span>`;dlCta.onclick=()=>playTrack('./'+parsedRec.reading.file,parsedRec.reading.title,'بصوت جدي',{initialTime:parsedRec.timestampSec,forceRestart:parsedRec.timestampSec===0});targetCard.querySelector('.rec-card-foot')?.prepend(dlCta);}setTimeout(()=>{targetCard.scrollIntoView({block:'center',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});},120);setTimeout(()=>targetCard.classList.remove('rec-highlight'),3500);}}syncRecitationsProgressUI(player.getState());syncRecitationsLibrary(player.getState());syncRecitationsOffline(getOfflineMediaState());}if(page==='azkar')bindAzkar();if(page==='tasbih')bindTasbih();if(page==='prayer')bindPrayer();if(page==='qibla')bindQibla();}
 function showIndex(){$('#main').innerHTML=heading('القرآن الكريم','١١٤ سورة · بالرسم العثماني')+`${bookmark?`<button class="resume" id="resume">▤ متابعة القراءة من ${esc(bookmark.name)} · الآية ${num(bookmark.ayah)}</button>`:''}<label class="search"><span>⌕</span><input id="search" type="search" placeholder="ابحث باسم السورة أو رقمها…" aria-label="ابحث باسم السورة أو رقمها"></label><div id="surahs" class="surah-grid"></div>`;if(bookmark)$('#resume').onclick=()=>route(`quran/${bookmark.surah}/${bookmark.ayah}`);const draw=()=>{const query=normalize($('#search').value.trim());const filtered=quran.filter(s=>normalize('سورة '+s.name).includes(query)||String(s.number)===query||num(s.number)===query);$('#surahs').innerHTML=filtered.length?filtered.map(s=>`<a class="surah-card" href="#quran/${s.number}"><span class="surah-number">${num(s.number)}</span><div><h3>${esc(s.name)}</h3><small>${s.revelationType==='Meccan'?'مكية':'مدنية'} · ${num(s.ayahs.length)} آية</small></div><span class="muted">جزء ${num(s.ayahs[0].juz)}</span></a>`).join(''):'<p class="empty">لا توجد سورة بهذا الاسم أو الرقم.</p>';};$('#search').oninput=draw;draw();}
 function showSurah(n, target) {
   const surah = quran[n - 1];
@@ -956,6 +1340,7 @@ function renderOfflineMediaCard(snapshot) {
 subscribeOfflineMedia(snapshot => {
   renderOfflineMediaCard(snapshot);
   syncRecitationsOffline(snapshot);
+  syncRamadanOffline(snapshot);
 });
 refreshOfflineMediaStatus().catch(() => {});
 

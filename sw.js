@@ -1,6 +1,6 @@
 const scope = self.registration.scope;
 const shellPrefix = 'sadaqah-shell-' + scope + '-';
-const shell = shellPrefix + 'development-35';
+const shell = shellPrefix + 'development-46';
 const mediaPrefix = 'sadaqah-media-' + scope + '-';
 const mediaCacheName = mediaPrefix + 'v1';
 
@@ -11,6 +11,8 @@ const assets = [
   'audio-player.js',
   'recitation-progress.js',
   'recitation-share.js',
+  'ramadan-video.js',
+  'ramadan-share.js',
   'data.js',
   'prayer.js',
   'extra-azkar.js',
@@ -28,6 +30,7 @@ const assets = [
   'media-cards.css',
   'player.css',
   'recitations.css',
+  'ramadan-video.css',
   'install.js',
   'manifest.webmanifest',
   'icon.svg',
@@ -52,7 +55,8 @@ const knownHeroImages = new Set([
   'hero-ramadan.webp',
   'hero-ramadan-mobile.webp',
   'recitations-card.webp',
-  'ramadan-card.webp'
+  'ramadan-card.webp',
+  'ramadan-video-poster.webp'
 ].map(path => new URL(path, scope).href));
 const knownMedia = new Map(
   Object.entries(mediaTypes).map(([file, type]) => [new URL(file, scope).href, type])
