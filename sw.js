@@ -1,6 +1,6 @@
 const scope = self.registration.scope;
 const shellPrefix = 'sadaqah-shell-' + scope + '-';
-const shell = shellPrefix + 'development-46';
+const shell = shellPrefix + 'development-53';
 const mediaPrefix = 'sadaqah-media-' + scope + '-';
 const mediaCacheName = mediaPrefix + 'v1';
 
@@ -31,6 +31,7 @@ const assets = [
   'player.css',
   'recitations.css',
   'ramadan-video.css',
+  'offline-center.css',
   'install.js',
   'manifest.webmanifest',
   'icon.svg',

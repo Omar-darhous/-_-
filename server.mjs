@@ -22,6 +22,7 @@ const allowed = new Set([
   'player.css',
   'recitations.css',
   'ramadan-video.css',
+  'offline-center.css',
   'hero-classic.webp',
   'hero-classic-mobile.webp',
   'hero-ramadan.webp',

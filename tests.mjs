@@ -934,7 +934,8 @@ test('Phase 02.6.4.2 Ramadan video page, authentic poster, single video, sync, c
     assert.ok(swSrc.includes(asset), `${asset} missing in sw.js`);
   }
   assert.ok(htmlSrc.includes('ramadan-video.css'));
-  assert.ok(buildSrc.includes('development-46') && swSrc.includes('development-46'));
+  const swVer = swSrc.match(/development-\d+/)?.[0];
+  assert.ok(swVer && buildSrc.includes(swVer), 'build.mjs and sw.js must share the same shell version placeholder');
 
   // Shell assets array must not precache grandfather-ramadan.mp4
   const swAssetsMatch = swSrc.match(/const assets = \[([\s\S]*?)\];/);
@@ -1233,4 +1234,422 @@ test('Phase 02.6.4.5 final closure: removal focus restoration and indeterminate 
   assert.ok(appSrc.includes('aria-label="تقدم تحميل الفيديو"'));
   // Successful removal focuses newly visible download button instead of hidden remove button
   assert.ok(appSrc.includes("if (dlBtn && !dlBtn.hidden && !dlBtn.disabled) dlBtn.focus();"));
+});
+
+test('Phase 02.7.2: Offline Media Center summary calculation, edge cases, and registration', async () => {
+  const appSrc = await readFile('app.js', 'utf8');
+  const start = appSrc.indexOf('function computeOfflineSummary(');
+  const end = appSrc.indexOf('\nfunction mountOfflineMediaCenter(', start);
+  assert.ok(start > -1 && end > start, 'computeOfflineSummary must exist in app.js');
+  const fnSource = appSrc.slice(start, end);
+  const computeOfflineSummary = new Function('OFFLINE_MEDIA', `${fnSource}\nreturn computeOfflineSummary;`)(OFFLINE_MEDIA);
+
+  const totalBytes = OFFLINE_MEDIA.reduce((s, i) => s + i.bytes, 0);
+  const [ramadan, recit, dua, naml, saffat, waqiah] = OFFLINE_MEDIA;
+  const emptyStatus = Object.fromEntries(OFFLINE_MEDIA.map(i => [i.file, false]));
+  const emptyOps = Object.fromEntries(OFFLINE_MEDIA.map(i => [i.file, { status: 'idle', percent: 0, receivedBytes: 0, error: '' }]));
+
+  // 1. Empty state
+  const empty = computeOfflineSummary({ status: 'needsDownload', filesStatus: emptyStatus, fileOps: emptyOps, storageAvailable: true });
+  assert.equal(empty.status, 'needsDownload');
+  assert.equal(empty.completedFiles, 0);
+  assert.equal(empty.remainingFiles, 6);
+  assert.equal(empty.effectiveBytes, 0);
+  assert.equal(empty.remainingBytes, totalBytes);
+  assert.equal(empty.percent, 0);
+  assert.equal(empty.allComplete, false);
+  assert.equal(empty.indeterminate, false);
+
+  // 2. Partial state
+  const partialStatus = { ...emptyStatus, [waqiah.file]: true, [saffat.file]: true };
+  const partial = computeOfflineSummary({ status: 'needsDownload', filesStatus: partialStatus, fileOps: emptyOps, storageAvailable: true });
+  assert.equal(partial.status, 'needsDownload');
+  assert.equal(partial.completedFiles, 2);
+  assert.equal(partial.remainingFiles, 4);
+  assert.equal(partial.verifiedBytes, waqiah.bytes + saffat.bytes);
+  assert.equal(partial.effectiveBytes, waqiah.bytes + saffat.bytes);
+  assert.equal(partial.remainingBytes, totalBytes - waqiah.bytes - saffat.bytes);
+  assert.equal(partial.allComplete, false);
+
+  // 3. Full complete state
+  const fullStatus = Object.fromEntries(OFFLINE_MEDIA.map(i => [i.file, true]));
+  const full = computeOfflineSummary({ status: 'ready', filesStatus: fullStatus, fileOps: emptyOps, storageAvailable: true });
+  assert.equal(full.status, 'ready');
+  assert.equal(full.allComplete, true);
+  assert.equal(full.completedFiles, 6);
+  assert.equal(full.remainingFiles, 0);
+  assert.equal(full.effectiveBytes, totalBytes);
+  assert.equal(full.remainingBytes, 0);
+  assert.equal(full.percent, 100);
+
+  // 4. Bulk progress + 5. Individual progress + 6. Concurrent distinct files
+  const concOps = {
+    ...emptyOps,
+    [recit.file]: { status: 'downloading', percent: 50, receivedBytes: 4000000, error: '' },
+    [dua.file]: { status: 'downloading', percent: 25, receivedBytes: 1000000, error: '' }
+  };
+  const conc = computeOfflineSummary({ status: 'downloading', filesStatus: partialStatus, fileOps: concOps, storageAvailable: true });
+  assert.equal(conc.status, 'downloading');
+  assert.equal(conc.inFlightBytes, 5000000);
+  assert.equal(conc.effectiveBytes, waqiah.bytes + saffat.bytes + 5000000);
+  assert.equal(conc.indeterminate, false);
+  assert.ok(conc.percent > 0 && conc.percent < 100);
+
+  // 7. No double counting for completed file with stale fileOps
+  const staleOps = {
+    ...emptyOps,
+    [waqiah.file]: { status: 'downloading', percent: 80, receivedBytes: waqiah.bytes, error: '' }
+  };
+  const noDouble = computeOfflineSummary({ status: 'needsDownload', filesStatus: { ...emptyStatus, [waqiah.file]: true }, fileOps: staleOps });
+  assert.equal(noDouble.inFlightBytes, 0);
+  assert.equal(noDouble.effectiveBytes, waqiah.bytes);
+  assert.equal(noDouble.completedFiles, 1);
+
+  // 8. Indeterminate progress
+  const indetOps = {
+    ...emptyOps,
+    [ramadan.file]: { status: 'downloading', percent: null, receivedBytes: 0, error: '' }
+  };
+  const indet = computeOfflineSummary({ status: 'downloading', filesStatus: emptyStatus, fileOps: indetOps });
+  assert.equal(indet.status, 'downloading');
+  assert.equal(indet.indeterminate, true);
+  assert.equal(indet.percent, null);
+  const ramItem = indet.items.find(i => i.file === ramadan.file);
+  assert.equal(ramItem.indeterminate, true);
+  assert.equal(ramItem.percent, null);
+
+  // 9. Invalid / non-finite / overflow byte values clamped safely
+  const badOps = {
+    ...emptyOps,
+    [naml.file]: { status: 'downloading', percent: NaN, receivedBytes: Infinity, error: '' },
+    [waqiah.file]: { status: 'downloading', percent: 150, receivedBytes: waqiah.bytes + 999999, error: '' },
+    [saffat.file]: { status: 'downloading', percent: -10, receivedBytes: -500, error: '' }
+  };
+  const bad = computeOfflineSummary({ status: 'downloading', filesStatus: emptyStatus, fileOps: badOps });
+  assert.equal(bad.inFlightBytes, waqiah.bytes);
+  assert.ok(Number.isFinite(bad.effectiveBytes));
+  assert.ok(bad.remainingBytes >= 0);
+  assert.ok(bad.items.find(i => i.file === waqiah.file).percent <= 99);
+
+  // 10. No premature 100% when 1 file is incomplete even if receivedBytes == file.bytes -> transitions to verifying
+  const almostStatus = { ...fullStatus, [naml.file]: false };
+  const almostOps = { ...emptyOps, [naml.file]: { status: 'downloading', percent: 100, receivedBytes: naml.bytes, error: '' } };
+  const almost = computeOfflineSummary({ status: 'downloading', filesStatus: almostStatus, fileOps: almostOps });
+  assert.equal(almost.allComplete, false);
+  assert.equal(almost.status, 'verifying');
+  assert.equal(almost.isVerifying, true);
+  assert.equal(almost.indeterminate, true);
+  assert.equal(almost.percent, null);
+  assert.equal(almost.remainingBytes, 0);
+
+  // 11. Failed download preserves completed files
+  const errOps = { ...emptyOps, [ramadan.file]: { status: 'error', percent: 0, receivedBytes: 0, error: 'انقطع الاتصال' } };
+  const err = computeOfflineSummary({ status: 'error', filesStatus: partialStatus, fileOps: errOps });
+  assert.equal(err.status, 'error');
+  assert.equal(err.completedFiles, 2);
+  assert.equal(err.verifiedBytes, waqiah.bytes + saffat.bytes);
+  assert.equal(err.items.find(i => i.file === ramadan.file).error, 'انقطع الاتصال');
+
+  // 12. File removal updates summary cleanly
+  const afterRemove = computeOfflineSummary({ status: 'needsDownload', filesStatus: { ...fullStatus, [ramadan.file]: false }, fileOps: emptyOps });
+  assert.equal(afterRemove.status, 'needsDownload');
+  assert.equal(afterRemove.allComplete, false);
+  assert.equal(afterRemove.completedFiles, 5);
+  assert.equal(afterRemove.remainingBytes, ramadan.bytes);
+
+  // 13. Asset registration & SW version bump & media cache preserved
+  const [indexSrc, buildSrc, serverSrc, swSrc] = await Promise.all([
+    readFile('index.html', 'utf8'),
+    readFile('build.mjs', 'utf8'),
+    readFile('server.mjs', 'utf8'),
+    readFile('sw.js', 'utf8')
+  ]);
+  assert.ok(indexSrc.includes('offline-center.css'));
+  assert.ok(buildSrc.includes('offline-center.css') && buildSrc.includes('development-53'));
+  assert.ok(serverSrc.includes('offline-center.css'));
+  assert.ok(swSrc.includes('offline-center.css') && swSrc.includes('development-53'));
+  assert.ok(swSrc.includes("const mediaCacheName = mediaPrefix + 'v1';"));
+  assert.ok(appSrc.includes("container.dataset.ocMounted === 'true'"));
+  assert.ok(!appSrc.includes('remove-all-offline-media'));
+});
+
+test('Phase 02.7.2.1 closure: storage unavailable, checking, removing, verifying, indeterminate baseline, stable DOM', async () => {
+  const appSrc = await readFile('app.js', 'utf8');
+  const start = appSrc.indexOf('function computeOfflineSummary(');
+  const end = appSrc.indexOf('\nfunction mountOfflineMediaCenter(', start);
+  const fnSource = appSrc.slice(start, end);
+  const computeOfflineSummary = new Function('OFFLINE_MEDIA', `${fnSource}\nreturn computeOfflineSummary;`)(OFFLINE_MEDIA);
+
+  const [ramadan, recit, dua, naml, saffat, waqiah] = OFFLINE_MEDIA;
+  const fullStatus = Object.fromEntries(OFFLINE_MEDIA.map(i => [i.file, true]));
+  const emptyStatus = Object.fromEntries(OFFLINE_MEDIA.map(i => [i.file, false]));
+  const emptyOps = Object.fromEntries(OFFLINE_MEDIA.map(i => [i.file, { status: 'idle', percent: 0, receivedBytes: 0, error: '' }]));
+
+  // 1. Storage unavailable overrides stale ready flags & preserves counts without deletion
+  const unavailable = computeOfflineSummary({
+    initialized: true,
+    storageAvailable: false,
+    status: 'error',
+    filesStatus: fullStatus,
+    fileOps: emptyOps,
+    warning: 'التخزين غير متاح'
+  });
+  assert.equal(unavailable.status, 'storageUnavailable');
+  assert.equal(unavailable.allComplete, false);
+  assert.equal(unavailable.percent, null);
+  assert.equal(unavailable.completedFiles, 6);
+  assert.equal(unavailable.storageAvailable, false);
+  assert.equal(unavailable.items.every(i => i.status === 'storageUnavailable'), true);
+
+  // 2. Storage recovery transitions cleanly back to ready
+  const recovered = computeOfflineSummary({
+    initialized: true,
+    storageAvailable: true,
+    status: 'ready',
+    filesStatus: fullStatus,
+    fileOps: emptyOps
+  });
+  assert.equal(recovered.status, 'ready');
+  assert.equal(recovered.allComplete, true);
+  assert.equal(recovered.percent, 100);
+
+  // 3. Initial cache inspection (initialized === false) does not claim ready or unavailable
+  const checking = computeOfflineSummary({
+    initialized: false,
+    storageAvailable: true,
+    status: 'needsDownload',
+    filesStatus: emptyStatus,
+    fileOps: emptyOps
+  });
+  assert.equal(checking.status, 'checking');
+  assert.equal(checking.isChecking, true);
+  assert.equal(checking.allComplete, false);
+  assert.equal(checking.indeterminate, true);
+  assert.equal(checking.percent, null);
+  assert.equal(checking.items.every(i => i.status === 'checking'), true);
+
+  // 4. Backward compatibility when initialized is omitted
+  const omitted = computeOfflineSummary({ status: 'ready', filesStatus: fullStatus, fileOps: emptyOps });
+  assert.equal(omitted.status, 'ready');
+  assert.equal(omitted.isChecking, false);
+
+  // 5. Removing a previously saved file takes precedence over saved ready state & keeps verified bytes
+  const removing = computeOfflineSummary({
+    initialized: true,
+    storageAvailable: true,
+    status: 'ready',
+    filesStatus: fullStatus,
+    fileOps: { ...emptyOps, [ramadan.file]: { status: 'removing', percent: 0, receivedBytes: 0, error: '' } }
+  });
+  assert.equal(removing.status, 'removing');
+  assert.equal(removing.allComplete, false);
+  assert.equal(removing.completedFiles, 6);
+  assert.equal(removing.items.find(i => i.file === ramadan.file).status, 'removing');
+  assert.equal(removing.items.find(i => i.file === recit.file).status, 'ready');
+
+  // 6. Removal failure restores ready status when filesStatus remains true
+  const removeFailed = computeOfflineSummary({
+    initialized: true,
+    storageAvailable: true,
+    status: 'ready',
+    filesStatus: fullStatus,
+    fileOps: { ...emptyOps, [ramadan.file]: { status: 'idle', percent: 0, receivedBytes: 0, error: '' } },
+    warning: 'تعذرت الإزالة'
+  });
+  assert.equal(removeFailed.status, 'ready');
+  assert.equal(removeFailed.warning, 'تعذرت الإزالة');
+
+  // 7. Partial cached files + indeterminate active transfer must not show misleading exact percentage
+  const partialIndet = computeOfflineSummary({
+    initialized: true,
+    storageAvailable: true,
+    status: 'downloading',
+    filesStatus: { ...emptyStatus, [waqiah.file]: true, [saffat.file]: true },
+    fileOps: { ...emptyOps, [ramadan.file]: { status: 'downloading', percent: null, receivedBytes: 0, error: '' } }
+  });
+  assert.equal(partialIndet.status, 'downloading');
+  assert.equal(partialIndet.hasVerifiedBaseline, true);
+  assert.equal(partialIndet.indeterminate, true);
+  assert.equal(partialIndet.percent, null);
+  assert.equal(partialIndet.verifiedBytes, waqiah.bytes + saffat.bytes);
+
+  // 8. Stable DOM: no repeated innerHTML replacement inside updateOfflineMediaCenter
+  const updStart = appSrc.indexOf('function updateOfflineMediaCenter(');
+  const updEnd = appSrc.indexOf('\nfunction renderOfflineMediaCard(', updStart);
+  const updSrc = appSrc.slice(updStart, updEnd);
+  assert.equal(updSrc.includes('.innerHTML'), false, 'updateOfflineMediaCenter must never replace innerHTML');
+  assert.equal(updSrc.includes("dataset.ocMounted"), false, 'redundant dataset.ocMounted assignment must be removed');
+  assert.ok(appSrc.includes('id="oc-counts-files"') && appSrc.includes('id="oc-remaining-meta"'));
+  assert.ok(appSrc.includes('id="oc-status-icon"'));
+});
+
+test('Phase 02.7.2.2 closure: explicit manual verification button, busy/success/missing/error, 320px 48px CTA, SW 49', async () => {
+  const [appSrc, cssSrc, buildSrc, swSrc] = await Promise.all([
+    readFile('app.js', 'utf8'),
+    readFile('offline-center.css', 'utf8'),
+    readFile('build.mjs', 'utf8'),
+    readFile('sw.js', 'utf8')
+  ]);
+
+  // Manual verify button uses explicit feedback handler with duplicate-click guard and route cancellation
+  assert.ok(appSrc.includes('handleManualOfflineVerify()'));
+  assert.ok(appSrc.includes('if (manualVerifyInFlight) return;'));
+  assert.ok(appSrc.includes('manualVerifyToken'));
+  assert.ok(appSrc.includes("verifyBtn.setAttribute('aria-busy', 'true')"));
+  assert.ok(appSrc.includes("verifyBtn.dataset.verifying = 'true'"));
+  assert.ok(appSrc.includes('جارٍ التحقق من الملفات…'));
+  assert.ok(appSrc.includes('تم التحقق من ${num(summary.completedFiles)} ملفات بنجاح.'));
+  assert.ok(appSrc.includes('تم العثور على'));
+  assert.ok(appSrc.includes('إعادة فحص التخزين'));
+  assert.ok(appSrc.includes('if(nextPage!==\'home\'&&(manualVerifyInFlight||manualVerifyTimer||manualVerifyNotice))'));
+
+  // Refresh icon rotates only when verifying and respects reduced motion
+  assert.ok(cssSrc.includes('.oc-btn-secondary[data-verifying="true"] .ds-icon'));
+  assert.ok(cssSrc.includes('@media (prefers-reduced-motion: reduce)'));
+  assert.ok(cssSrc.includes('min-height: 48px;'));
+  const smallMobileBlock = cssSrc.slice(cssSrc.indexOf('@media (max-width: 350px)'));
+  assert.ok(smallMobileBlock.includes('.oc-btn-primary {\n    min-height: 48px;'));
+
+  // Shell bumped to development-53 while media cache remains v1
+  assert.ok(buildSrc.includes('development-53') && swSrc.includes('development-53'));
+  assert.ok(swSrc.includes("const mediaCacheName = mediaPrefix + 'v1';"));
+});
+
+test('Phase 02.7.2.3 closure: no TDZ ordering before render(), stale notice cleared on transitions, stable button width', async () => {
+  const [appSrc, cssSrc] = await Promise.all([
+    readFile('app.js', 'utf8'),
+    readFile('offline-center.css', 'utf8')
+  ]);
+
+  // All manualVerify state declarations & clear helper must appear strictly before the first render() call
+  const renderCallIdx = appSrc.indexOf('\nrender();');
+  assert.ok(renderCallIdx > 0, 'initial render() call must exist');
+  for (const sym of [
+    'let manualVerifyInFlight = false;',
+    'let manualVerifyToken = 0;',
+    'let manualVerifyNotice = null;',
+    'let manualVerifyTimer = null;',
+    'function clearManualVerifyNotice()',
+    'const OFFLINE_FILE_META =',
+    'const OFFLINE_CATEGORIES ='
+  ]) {
+    const idx = appSrc.indexOf(sym);
+    assert.ok(idx > -1 && idx < renderCallIdx, `${sym} must be initialized before initial render()`);
+  }
+
+  // Verify stale notice invalidation helper is used in updateOfflineMediaCenter
+  assert.ok(appSrc.includes('shouldClearManualVerifyNotice(manualVerifyNotice, summary)'));
+
+  // Stable desktop button width accommodating both Arabic labels
+  assert.ok(cssSrc.includes('min-width: 210px;') && cssSrc.includes('max-width: 100%;'));
+});
+
+test('Phase 02.7.2.4 closure: behavioral storage-recovery error clearing and success retention', async () => {
+  const [appSrc, buildSrc, swSrc] = await Promise.all([
+    readFile('app.js', 'utf8'),
+    readFile('build.mjs', 'utf8'),
+    readFile('sw.js', 'utf8')
+  ]);
+
+  const start = appSrc.indexOf('function shouldClearManualVerifyNotice(');
+  const end = appSrc.indexOf('\nrender();', start);
+  assert.ok(start > -1 && end > start, 'shouldClearManualVerifyNotice must exist before render()');
+  const shouldClear = new Function(`${appSrc.slice(start, end)}\nreturn shouldClearManualVerifyNotice;`)();
+
+  const sumStart = appSrc.indexOf('function computeOfflineSummary(');
+  const sumEnd = appSrc.indexOf('\nfunction mountOfflineMediaCenter(', sumStart);
+  const computeOfflineSummary = new Function('OFFLINE_MEDIA', `${appSrc.slice(sumStart, sumEnd)}\nreturn computeOfflineSummary;`)(OFFLINE_MEDIA);
+
+  const [ramadan, , , , , waqiah] = OFFLINE_MEDIA;
+  const fullStatus = Object.fromEntries(OFFLINE_MEDIA.map(i => [i.file, true]));
+  const partialStatus = Object.fromEntries(OFFLINE_MEDIA.map(i => [i.file, i.file === waqiah.file]));
+  const emptyOps = Object.fromEntries(OFFLINE_MEDIA.map(i => [i.file, { status: 'idle', percent: 0, receivedBytes: 0, error: '' }]));
+
+  const storageErrorNotice = { kind: 'error', text: 'تعذّر الوصول إلى تخزين الجهاز.' };
+  const successNotice = { kind: 'success', text: 'تم التحقق من ٦ ملفات بنجاح.' };
+  const missingNotice = { kind: 'warning', text: 'تم العثور على ملف ناقص.' };
+
+  // 1. Storage unavailable -> error preserved
+  const unavailSummary = computeOfflineSummary({ initialized: true, storageAvailable: false, status: 'error', filesStatus: fullStatus, fileOps: emptyOps });
+  assert.equal(unavailSummary.status, 'storageUnavailable');
+  assert.equal(shouldClear(storageErrorNotice, unavailSummary), false);
+
+  // 2. Storage restored with all files -> stale storage error cleared
+  const readySummary = computeOfflineSummary({ initialized: true, storageAvailable: true, status: 'ready', filesStatus: fullStatus, fileOps: emptyOps });
+  assert.equal(readySummary.status, 'ready');
+  assert.equal(shouldClear(storageErrorNotice, readySummary), true);
+
+  // 3. Storage restored with partial files -> stale storage error cleared
+  const partialSummary = computeOfflineSummary({ initialized: true, storageAvailable: true, status: 'needsDownload', filesStatus: partialStatus, fileOps: emptyOps });
+  assert.equal(partialSummary.status, 'needsDownload');
+  assert.equal(shouldClear(storageErrorNotice, partialSummary), true);
+
+  // 3b. Storage restored with partial files AND a fresh missing-file warning -> stale storage error cleared so warning is displayed
+  const partialWithWarnSummary = computeOfflineSummary({
+    initialized: true,
+    storageAvailable: true,
+    status: 'needsDownload',
+    filesStatus: partialStatus,
+    fileOps: emptyOps,
+    warning: 'تنبيه: قام المتصفح بحذف بعض الملفات المحفوظة مسبقًا.'
+  });
+  assert.equal(partialWithWarnSummary.status, 'needsDownload');
+  assert.equal(shouldClear(storageErrorNotice, partialWithWarnSummary), true);
+
+  // 4. Genuine current download error -> error preserved
+  const dlErrSummary = computeOfflineSummary({
+    initialized: true,
+    storageAvailable: true,
+    status: 'error',
+    filesStatus: partialStatus,
+    fileOps: { ...emptyOps, [ramadan.file]: { status: 'error', percent: 0, receivedBytes: 0, error: 'انقطع الاتصال' } }
+  });
+  assert.equal(shouldClear(storageErrorNotice, dlErrSummary), false);
+
+  // 5. Normal verification success feedback remains preserved while ready, cleared if incomplete
+  assert.equal(shouldClear(successNotice, readySummary), false);
+  assert.equal(shouldClear(successNotice, partialSummary), true);
+  assert.equal(shouldClear(missingNotice, readySummary), true);
+
+  // Shell bumped to development-53 while media cache stays v1
+  assert.ok(buildSrc.includes('development-53') && swSrc.includes('development-53'));
+  assert.ok(swSrc.includes("const mediaCacheName = mediaPrefix + 'v1';"));
+});
+
+test('Phase 02.7.3.1: individual homepage file management, safe remove dialog isolation, active playback guard', async () => {
+  const [appSrc, cssSrc] = await Promise.all([
+    readFile('app.js', 'utf8'),
+    readFile('offline-center.css', 'utf8')
+  ]);
+
+  assert.ok(appSrc.includes('function isMediaFileActivelyPlaying(file)'));
+  assert.ok(appSrc.includes('function openHomeRemoveMediaDialog(file, triggerEl)'));
+  assert.ok(appSrc.includes("source: 'home'"));
+  assert.ok(appSrc.includes("source: 'recitation'"));
+  assert.ok(appSrc.includes("source: 'ramadan'"));
+  assert.ok(appSrc.includes('data-oc-file-action='));
+  assert.ok(appSrc.includes('downloadSingleMediaFile(file)'));
+  assert.ok(appSrc.includes('removeSingleMediaFile(file)'));
+  assert.ok(cssSrc.includes('.oc-file-btn'));
+  assert.ok(cssSrc.includes('.oc-file-controls'));
+  assert.ok(!appSrc.includes('remove-all-offline-media'));
+});
+
+test('Phase 02.7.3.1.1 closure: shared remove dialog always resets copy/context & blocks removal during bulk download', async () => {
+  const [appSrc, buildSrc, swSrc] = await Promise.all([
+    readFile('app.js', 'utf8'),
+    readFile('build.mjs', 'utf8'),
+    readFile('sw.js', 'utf8')
+  ]);
+
+  assert.ok(appSrc.includes('function resetRemoveDialogContext()'));
+  assert.ok(appSrc.includes('function configureRemoveDialog('));
+  assert.ok(appSrc.includes("addEventListener('cancel'"));
+  // No conditional customCopy gate left in openRemoveMediaDialog
+  assert.equal(appSrc.includes('if (dialog.dataset.customCopy)'), false);
+  // Bulk download disables removal buttons with Arabic hint
+  assert.ok(appSrc.includes("const bulkBusy = summary.status === 'downloading' || summary.status === 'verifying';"));
+  assert.ok(appSrc.includes('انتظر اكتمال التحميل قبل الإزالة.'));
+  assert.ok(buildSrc.includes('development-53') && swSrc.includes('development-53'));
+  assert.ok(swSrc.includes("const mediaCacheName = mediaPrefix + 'v1';"));
 });
