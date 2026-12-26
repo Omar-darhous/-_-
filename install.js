@@ -1,3 +1,5 @@
+import { initAppUpdater } from './app-update.js';
+
 const button = document.querySelector('#install-app');
 const help = document.querySelector('#install-help');
 const installed = matchMedia('(display-mode: standalone)');
@@ -12,14 +14,15 @@ steps[0].textContent = 'افتح الرابط في Safari، واضغط مشار�
 steps[1].textContent = android
   ? 'افتح الرابط في Chrome. من قائمة ⋮ اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»، ثم أكّد التثبيت.'
   : 'افتح قائمة المتصفح واختر تثبيت الصفحة كتطبيق إن توفر الخيار.';
-if (appleMobile) button.textContent = 'طريقة الإضافة للشاشة الرئيسية';
+const buttonLabel = button.querySelector('.install-label') || button;
+if (appleMobile) buttonLabel.textContent = 'طريقة الإضافة للشاشة الرئيسية';
 function updateButton() { button.hidden = installed.matches || navigator.standalone === true; }
 updateButton();
 installed.addEventListener('change', updateButton);
 window.addEventListener('beforeinstallprompt', event => {
   event.preventDefault();
   promptEvent = event;
-  button.textContent = 'تثبيت التطبيق';
+  buttonLabel.textContent = 'تثبيت التطبيق';
   if (help.open) help.close();
 });
 window.addEventListener('appinstalled', () => { promptEvent = null; button.hidden = true; help.close(); });
@@ -31,21 +34,5 @@ button.onclick = async () => {
   catch { help.showModal(); }
 };
 document.querySelector('#close-install').onclick = () => help.close();
-if ('serviceWorker' in navigator && window.isSecureContext) {
-  let controlled = Boolean(navigator.serviceWorker.controller);
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (controlled) location.reload();
-    controlled = true;
-  });
-  navigator.serviceWorker.register('./sw.js', {updateViaCache: 'none'}).then(registration => {
-    const check = () => {
-      if (!document.hidden && navigator.onLine) registration.update().catch(() => {});
-    };
-    check();
-    document.addEventListener('visibilitychange', check);
-    window.addEventListener('pageshow', check);
-    window.addEventListener('online', check);
-  }).catch(() => {
-    document.querySelector('#offline-note').textContent = 'تعذّر تجهيز القراءة دون اتصال في هذا المتصفح.';
-  });
-}
+
+initAppUpdater();

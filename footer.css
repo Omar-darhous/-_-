@@ -1,0 +1,278 @@
+/* ==========================================================================
+   Phase 02.8.3.1 — Compact Premium Shared Footer (.site-footer)
+   Scoped strictly to .site-footer and .footer-* classes
+   ========================================================================== */
+
+footer.site-footer {
+  position: relative;
+  width: 100%;
+  max-width: none;
+  margin: var(--space-6) 0 0;
+  padding: 24px 20px calc(22px + env(safe-area-inset-bottom, 0px) + var(--bottom-nav-height, 0px));
+  border-top: 1px solid var(--ds-border-gold);
+  background: linear-gradient(180deg, #F6EFE0 0%, #EFE5CE 100%);
+  color: var(--emerald-deep);
+  text-align: center;
+  overflow: hidden;
+}
+
+[data-theme="dark"] footer.site-footer {
+  border-top-color: var(--ds-season-border);
+  background: linear-gradient(180deg, rgba(14, 48, 38, 0.96) 0%, rgba(8, 28, 21, 1) 100%);
+  color: var(--ivory);
+}
+
+footer.site-footer::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    repeating-linear-gradient(45deg, rgba(126, 97, 16, 0.035) 0 1px, transparent 1px 24px),
+    repeating-linear-gradient(-45deg, rgba(126, 97, 16, 0.035) 0 1px, transparent 1px 24px);
+  opacity: 0.72;
+}
+
+[data-theme="dark"] footer.site-footer::before {
+  background-image:
+    repeating-linear-gradient(45deg, rgba(212, 175, 55, 0.04) 0 1px, transparent 1px 24px),
+    repeating-linear-gradient(-45deg, rgba(212, 175, 55, 0.04) 0 1px, transparent 1px 24px);
+  opacity: 0.85;
+}
+
+footer.site-footer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 0%, var(--ds-season-glow), transparent 60%);
+  opacity: var(--ds-ambient-opacity);
+}
+
+.footer-inner {
+  position: relative;
+  z-index: 1;
+  width: min(1160px, 100%);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.footer-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-family: var(--font-display);
+  font-size: 1.32rem;
+  font-weight: 700;
+  color: #7E6110;
+  text-decoration: none;
+  min-height: 40px;
+}
+
+[data-theme="dark"] .footer-brand {
+  color: var(--gold-warm);
+}
+
+.footer-brand:focus-visible {
+  outline: 3px solid #7E6110;
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+[data-theme="dark"] .footer-brand:focus-visible {
+  outline-color: var(--gold-royal);
+}
+
+.footer-brand .ds-icon {
+  width: 24px;
+  height: 24px;
+  color: var(--gold-royal);
+}
+
+.footer-divider-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: min(260px, 72%);
+  margin: -2px 0;
+}
+
+.footer-divider-line {
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(126, 97, 16, 0.45), transparent);
+}
+
+[data-theme="dark"] .footer-divider-line {
+  background: linear-gradient(90deg, transparent, rgba(245, 215, 142, 0.45), transparent);
+}
+
+.footer-ornament {
+  width: 14px;
+  height: 14px;
+  color: #7E6110;
+  flex-shrink: 0;
+}
+
+[data-theme="dark"] .footer-ornament {
+  color: var(--gold-warm);
+}
+
+.footer-dua-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.12rem, 1.02rem + 0.35vw, 1.28rem);
+  font-weight: 700;
+  line-height: 1.42;
+  color: var(--emerald-deep);
+}
+
+[data-theme="dark"] .footer-dua-title {
+  color: var(--gold-warm);
+}
+
+.footer-dua-sub {
+  margin: -4px 0 0;
+  font-family: var(--font-ui);
+  font-size: 0.86rem;
+  line-height: 1.55;
+  color: #3C5449;
+}
+
+[data-theme="dark"] .footer-dua-sub {
+  color: #D2DFD8;
+}
+
+.footer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 12px;
+  margin-top: 2px;
+}
+
+footer.site-footer #install-app[hidden] {
+  display: none;
+}
+
+footer.site-footer #install-app {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 18px;
+  border-radius: 11px;
+  border: 1px solid rgba(126, 97, 16, 0.42);
+  background: rgba(255, 255, 255, 0.72);
+  color: var(--emerald-deep);
+  font-family: var(--font-ui);
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+[data-theme="dark"] footer.site-footer #install-app {
+  border-color: rgba(245, 215, 142, 0.42);
+  background: rgba(18, 60, 48, 0.65);
+  color: var(--gold-warm);
+}
+
+footer.site-footer #install-app:not(:disabled):hover {
+  transform: none;
+  border-color: var(--gold-royal);
+}
+
+footer.site-footer #install-app:focus-visible {
+  outline: 3px solid #7E6110;
+  outline-offset: 2px;
+}
+
+[data-theme="dark"] footer.site-footer #install-app:focus-visible {
+  outline-color: var(--gold-royal);
+}
+
+footer.site-footer #install-app .ds-icon {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+}
+
+.footer-offline {
+  margin: 0;
+  padding: 5px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(18, 60, 48, 0.14);
+  background: rgba(18, 60, 48, 0.05);
+  font-family: var(--font-ui);
+  font-size: 0.78rem;
+  color: #3C5449;
+}
+
+[data-theme="dark"] .footer-offline {
+  border-color: rgba(245, 215, 142, 0.2);
+  background: rgba(245, 215, 142, 0.07);
+  color: #D2DFD8;
+}
+
+.footer-offline:empty {
+  display: none;
+}
+
+.footer-attribution {
+  margin: 2px 0 0;
+  padding-top: 10px;
+  width: 100%;
+  border-top: 1px solid rgba(18, 60, 48, 0.12);
+  font-family: var(--font-ui);
+  font-size: 0.76rem;
+  line-height: 1.55;
+  color: #4C6358;
+}
+
+[data-theme="dark"] .footer-attribution {
+  border-top-color: rgba(245, 215, 142, 0.14);
+  color: #B8C7BF;
+}
+
+.footer-attribution a {
+  color: #6E540C;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+[data-theme="dark"] .footer-attribution a {
+  color: var(--gold-warm);
+}
+
+/* Clearance using actual persistent audio player visibility */
+body:has(#player:not([hidden])) footer.site-footer {
+  padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px) + var(--bottom-nav-height, 0px));
+}
+
+@media (max-width: 600px) {
+  footer.site-footer {
+    padding-inline: 16px;
+    padding-top: 20px;
+    margin-top: var(--space-5);
+  }
+
+  .footer-inner {
+    gap: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  footer.site-footer #install-app {
+    transition: none;
+  }
+}

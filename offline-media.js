@@ -156,6 +156,21 @@ const state = {
 
 let activeDownload = null;
 const activeSingleDownloads = new Map();
+const activeRemovals = new Set();
+
+export function getOfflineMediaBusyReason() {
+  if (activeDownload || activeSingleDownloads.size > 0 || state.status === 'downloading') {
+    return 'downloading';
+  }
+  if (activeRemovals.size > 0 || state.status === 'removing') {
+    return 'removing';
+  }
+  for (const op of Object.values(state.fileOps)) {
+    if (op?.status === 'downloading') return 'downloading';
+    if (op?.status === 'removing') return 'removing';
+  }
+  return '';
+}
 
 function emit() {
   const snapshot = getOfflineMediaState();
@@ -693,6 +708,7 @@ export async function removeSingleMediaFile(filename) {
     return { ok: false, error: 'مساحة التخزين غير متاحة.' };
   }
 
+  activeRemovals.add(filename);
   state.fileOps[filename] = { status: 'removing', percent: 0, receivedBytes: 0, error: '' };
   emit();
 
@@ -709,5 +725,7 @@ export async function removeSingleMediaFile(filename) {
     state.fileOps[filename] = { status: 'error', percent: 0, receivedBytes: 0, error: 'تعذّرت إزالة الملف من الجهاز.' };
     emit();
     return { ok: false, error: 'تعذّرت إزالة الملف من الجهاز.' };
+  } finally {
+    activeRemovals.delete(filename);
   }
 }

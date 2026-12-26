@@ -3,6 +3,7 @@ import {createReadStream} from 'node:fs';
 import {stat} from 'node:fs/promises';
 import path from 'node:path';
 import {parseByteRange} from './offline-media.js';
+import {buildSeasonalManifest} from './manifest-builder.js';
 
 const root = process.env.SERVE_DIR ? path.resolve(process.cwd(), process.env.SERVE_DIR) : process.cwd();
 const allowed = new Set([
@@ -23,10 +24,40 @@ const allowed = new Set([
   'recitations.css',
   'ramadan-video.css',
   'offline-center.css',
+  'feature-cards.css',
+  'verse-section.css',
+  'footer.css',
+  'update-toast.css',
+  'home-verses.js',
+  'hero-fallbacks.js',
+  'app-icons.js',
+  'app-update.js',
+  'manifest-builder.js',
+  'manifest-fallback.webmanifest',
+  'icon-classic-16.png',
+  'icon-classic-32.png',
+  'icon-classic-48.png',
+  'icon-classic-180.png',
+  'icon-classic-192.png',
+  'icon-classic-512.png',
+  'icon-classic-maskable-192.png',
+  'icon-classic-maskable-512.png',
+  'icon-ramadan-16.png',
+  'icon-ramadan-32.png',
+  'icon-ramadan-48.png',
+  'icon-ramadan-180.png',
+  'icon-ramadan-192.png',
+  'icon-ramadan-512.png',
+  'icon-ramadan-maskable-192.png',
+  'icon-ramadan-maskable-512.png',
   'hero-classic.webp',
   'hero-classic-mobile.webp',
   'hero-ramadan.webp',
   'hero-ramadan-mobile.webp',
+  'hero-last-ten-nights.webp',
+  'hero-last-ten-nights-mobile.webp',
+  'hero-eid-al-fitr.webp',
+  'hero-eid-al-fitr-mobile.webp',
   'recitations-card.webp',
   'ramadan-card.webp',
   'ramadan-video-poster.webp',
@@ -68,7 +99,7 @@ const types = {
   '.json': 'application/json; charset=utf-8'
 };
 
-export function createAppServer(baseDir = root) {
+export function createAppServer(baseDir = root, { nowProvider = () => Date.now() } = {}) {
   return http.createServer(async (req, res) => {
     try {
       if (req.method !== 'GET' && req.method !== 'HEAD') {
@@ -76,6 +107,36 @@ export function createAppServer(baseDir = root) {
         return res.end('Method not allowed');
       }
       const pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
+      // Dynamically serve seasonal manifest ignoring query params so previews never affect manifest identity.
+      if (pathname === '/manifest.webmanifest') {
+        const { json, maxAgeSec } = buildSeasonalManifest(nowProvider());
+        const bytes = Buffer.from(json, 'utf8');
+        res.writeHead(200, {
+          'Content-Type': 'application/manifest+json; charset=utf-8',
+          'Cache-Control': `public, max-age=${maxAgeSec}, s-maxage=${maxAgeSec}, must-revalidate`,
+          'Content-Length': String(bytes.length),
+          'X-Content-Type-Options': 'nosniff'
+        });
+        if (req.method === 'HEAD') return res.end();
+        return res.end(bytes);
+      }
+      // Serve manifest-fallback.webmanifest in both dist/ and dev (repo root has manifest.webmanifest).
+      if (pathname === '/manifest-fallback.webmanifest') {
+        let fbFile = path.resolve(baseDir, 'manifest-fallback.webmanifest');
+        try {
+          await stat(fbFile);
+        } catch {
+          fbFile = path.resolve(baseDir, 'manifest.webmanifest');
+        }
+        const info = await stat(fbFile);
+        res.writeHead(200, {
+          'Content-Type': 'application/manifest+json; charset=utf-8',
+          'Content-Length': String(info.size),
+          'Accept-Ranges': 'bytes'
+        });
+        if (req.method === 'HEAD') return res.end();
+        return createReadStream(fbFile).pipe(res);
+      }
       const file = path.resolve(baseDir, '.' + (pathname === '/' ? '/index.html' : pathname));
       if (!file.startsWith(baseDir + path.sep) || !allowed.has(path.relative(baseDir, file))) {
         res.writeHead(404);

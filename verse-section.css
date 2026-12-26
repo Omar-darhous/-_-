@@ -1,0 +1,199 @@
+/* ==========================================================================
+   Phase 02.8.2 — Premium Homepage Quran Verse Section
+   Scoped strictly to .verse-section and .verse-* classes
+   ========================================================================== */
+
+.verse-section {
+  position: relative;
+  width: min(1160px, 100%);
+  margin: var(--space-5) auto var(--space-6);
+  padding: clamp(28px, 4vw, 44px) clamp(20px, 4vw, 48px);
+  border-radius: 20px;
+  border: 1px solid var(--ds-border-gold);
+  background: linear-gradient(155deg, #FCF9F0 0%, #F4ECDA 100%);
+  color: var(--emerald-deep);
+  text-align: center;
+  box-shadow: 0 12px 32px rgba(8, 28, 21, 0.07);
+  overflow: hidden;
+}
+
+[data-theme="dark"] .verse-section {
+  border-color: var(--ds-season-border);
+  background: linear-gradient(155deg, rgba(18, 60, 48, 0.96) 0%, rgba(8, 28, 21, 0.99) 100%);
+  color: var(--ivory);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(245, 215, 142, 0.14);
+}
+
+/* Subtle Islamic geometric lattice (non-interactive) */
+.verse-section::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    repeating-linear-gradient(45deg, rgba(126, 97, 16, 0.04) 0 1px, transparent 1px 24px),
+    repeating-linear-gradient(-45deg, rgba(126, 97, 16, 0.04) 0 1px, transparent 1px 24px);
+  opacity: 0.72;
+}
+
+[data-theme="dark"] .verse-section::before {
+  background-image:
+    repeating-linear-gradient(45deg, rgba(212, 175, 55, 0.045) 0 1px, transparent 1px 24px),
+    repeating-linear-gradient(-45deg, rgba(212, 175, 55, 0.045) 0 1px, transparent 1px 24px);
+  opacity: 0.85;
+}
+
+/* Restrained ambient seasonal illumination */
+.verse-section::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 0%, var(--ds-season-glow), transparent 65%);
+  opacity: var(--ds-ambient-opacity);
+}
+
+.verse-corner {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  color: #7E6110;
+  opacity: 0.52;
+  pointer-events: none;
+  z-index: 1;
+}
+
+[data-theme="dark"] .verse-corner {
+  color: var(--gold-royal);
+  opacity: 0.62;
+}
+
+.verse-corner-tr { top: 10px; right: 10px; }
+.verse-corner-tl { top: 10px; left: 10px; transform: scaleX(-1); }
+.verse-corner-br { bottom: 10px; right: 10px; transform: scaleY(-1); }
+.verse-corner-bl { bottom: 10px; left: 10px; transform: scale(-1, -1); }
+
+.verse-ornament-row {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.verse-divider {
+  height: 1px;
+  width: min(140px, 24vw);
+  background: linear-gradient(90deg, transparent, rgba(126, 97, 16, 0.45), transparent);
+}
+
+[data-theme="dark"] .verse-divider {
+  background: linear-gradient(90deg, transparent, rgba(245, 215, 142, 0.5), transparent);
+}
+
+.verse-medallion {
+  width: 20px;
+  height: 20px;
+  color: #7E6110;
+  flex-shrink: 0;
+}
+
+[data-theme="dark"] .verse-medallion {
+  color: var(--gold-warm);
+}
+
+.verse-text {
+  position: relative;
+  z-index: 1;
+  margin: 0 auto 18px;
+  max-width: min(100%, 42ch);
+  text-wrap: balance;
+  font-family: var(--font-display);
+  font-size: clamp(1.32rem, 1.08rem + 1.1vw, 2.05rem);
+  font-weight: 700;
+  line-height: 2.15;
+  color: var(--emerald-deep);
+}
+
+[data-theme="dark"] .verse-text {
+  color: var(--ivory);
+}
+
+.verse-ref[hidden] {
+  display: none;
+}
+
+.verse-ref {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 18px;
+  border-radius: 999px;
+  border: 1px solid rgba(126, 97, 16, 0.28);
+  background: rgba(18, 60, 48, 0.05);
+  font-family: var(--font-ui);
+  font-size: clamp(0.84rem, 0.8rem + 0.14vw, 0.92rem);
+  font-weight: 600;
+  color: #6E540C;
+  text-decoration: none;
+  transition: border-color 160ms ease, background-color 160ms ease;
+}
+
+.verse-ref:hover {
+  border-color: var(--gold-royal);
+  background: rgba(18, 60, 48, 0.09);
+}
+
+.verse-ref:focus-visible {
+  outline: 3px solid #7E6110;
+  outline-offset: 2px;
+}
+
+[data-theme="dark"] .verse-ref {
+  border-color: rgba(245, 215, 142, 0.32);
+  background: rgba(212, 175, 55, 0.09);
+  color: var(--gold-warm);
+}
+
+[data-theme="dark"] .verse-ref:hover {
+  border-color: var(--gold-warm);
+  background: rgba(212, 175, 55, 0.16);
+}
+
+[data-theme="dark"] .verse-ref:focus-visible {
+  outline-color: var(--gold-royal);
+}
+
+@media (max-width: 600px) {
+  .verse-section {
+    border-radius: 16px;
+    padding: 24px 16px;
+    margin: var(--space-4) auto var(--space-5);
+  }
+
+  .verse-ornament-row {
+    margin-bottom: 12px;
+    gap: 10px;
+  }
+
+  .verse-text {
+    line-height: 2.08;
+    margin-bottom: 14px;
+  }
+
+  .verse-corner {
+    width: 18px;
+    height: 18px;
+    top: 8px;
+  }
+  .verse-corner-tr { top: 8px; right: 8px; }
+  .verse-corner-tl { top: 8px; left: 8px; }
+  .verse-corner-br { bottom: 8px; right: 8px; top: auto; }
+  .verse-corner-bl { bottom: 8px; left: 8px; top: auto; }
+}

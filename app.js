@@ -3,8 +3,9 @@ function duaCards(items) {
 }
 import {prayerView, bindPrayer, qiblaView, bindQibla} from './prayer.js';
 import {names,duas,azkar,normalize,splitBismillahDisplay,resolveQuranDataset,QURAN_DATASET_FILE} from './data.js';
-import {OFFLINE_MEDIA, OFFLINE_LABELS, formatBytesAr, getOfflineMediaState, subscribeOfflineMedia, refreshOfflineMediaStatus, startOfflineMediaDownload, downloadSingleMediaFile, removeSingleMediaFile} from './offline-media.js';
+import {OFFLINE_MEDIA, OFFLINE_LABELS, formatBytesAr, getOfflineMediaState, getOfflineMediaBusyReason, subscribeOfflineMedia, refreshOfflineMediaStatus, startOfflineMediaDownload, downloadSingleMediaFile, removeSingleMediaFile} from './offline-media.js';
 import {initSeasonalTheme, setSeasonPreview, isDevPreviewAllowed} from './season.js';
+import {initSeasonalIcons} from './app-icons.js';
 import {initNavigation} from './nav.js';
 import {iconSvg} from './icons.js';
 import {initAudioPlayer} from './audio-player.js';
@@ -12,6 +13,8 @@ import {PLAYBACK_MODES, loadProgressMap, saveProgressMap, loadPlaybackMode, save
 import {normalizeValidTimestamp, parseRecitationHash, buildShareUrl, buildShareMessage, buildWhatsAppUrl} from './recitation-share.js';
 import {initRamadanVideoPlayer} from './ramadan-video.js';
 import {RAMADAN_MEDIA_FILE, RAMADAN_DURATION_SEC, RAMADAN_SHARE_TITLE, parseRamadanHash, buildRamadanShareUrl, buildRamadanShareMessage, buildRamadanWhatsAppUrl} from './ramadan-share.js';
+import {FALLBACK_HOME_VERSE, pickNextHomeVerseRef, resolveHomeVerseFromQuran} from './home-verses.js';
+import {SEASONAL_HERO_FALLBACKS} from './hero-fallbacks.js';
 const $=s=>document.querySelector(s),num=n=>Number(n).toLocaleString('ar-EG'),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const read=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d;}catch{return d;}};
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true;}catch{return false;}};
@@ -25,6 +28,7 @@ function applyTheme(theme) {
 }
 applyTheme(read('theme', 'dark') === 'light' ? 'light' : 'dark');
 initSeasonalTheme();
+initSeasonalIcons();
 if (isDevPreviewAllowed()) window.__sadaqahSeasonPreview = setSeasonPreview;
 const nav = initNavigation();
 $('#theme').onclick=()=>{const t=document.documentElement.dataset.theme==='dark'?'light':'dark';applyTheme(t);save('theme',t);};
@@ -1068,40 +1072,145 @@ function bindRamadanPage() {
   syncRamadanOffline(getOfflineMediaState());
 }
 
+const HERO_SEASON_CONFIG = Object.freeze({
+  classic: Object.freeze({
+    mode: 'classic',
+    desktop: './hero-classic.webp',
+    mobile: './hero-classic-mobile.webp',
+    verseRef: Object.freeze({ surah: 14, ayah: 41 }),
+    seasonLabel: '',
+    support: ''
+  }),
+  'pre-ramadan': Object.freeze({
+    mode: 'classic',
+    desktop: './hero-classic.webp',
+    mobile: './hero-classic-mobile.webp',
+    verseRef: Object.freeze({ surah: 14, ayah: 41 }),
+    seasonLabel: '',
+    support: ''
+  }),
+  ramadan: Object.freeze({
+    mode: 'ramadan',
+    desktop: './hero-ramadan.webp',
+    mobile: './hero-ramadan-mobile.webp',
+    verseRef: Object.freeze({ surah: 2, ayah: 183 }),
+    seasonLabel: 'رمضان كريم',
+    support: 'اللهم ارحم من كانوا ينتظرونه معنا'
+  }),
+  'last-ten-nights': Object.freeze({
+    mode: 'last-ten-nights',
+    desktop: './hero-last-ten-nights.webp',
+    mobile: './hero-last-ten-nights-mobile.webp',
+    verseRef: Object.freeze({ surah: 97, ayah: 3 }),
+    seasonLabel: 'العشر الأواخر من رمضان',
+    support: 'اللهم إنك عفو تحب العفو فاعف عنهم'
+  }),
+  'eid-al-fitr': Object.freeze({
+    mode: 'eid-al-fitr',
+    desktop: './hero-eid-al-fitr.webp',
+    mobile: './hero-eid-al-fitr-mobile.webp',
+    verseRef: Object.freeze({ surah: 10, ayah: 58 }),
+    seasonLabel: 'عيد فطر مبارك',
+    support: 'تقبّل الله طاعاتكم، ورحم من غابوا عنا'
+  })
+});
+
+let heroVerseToken = 0;
+let heroVerseResolved = false;
+
+function heroFallbackFor(season = document.documentElement.dataset.season) {
+  return SEASONAL_HERO_FALLBACKS[season] || SEASONAL_HERO_FALLBACKS.classic || FALLBACK_HOME_VERSE;
+}
+
+function heroConfigFor(season = document.documentElement.dataset.season) {
+  return HERO_SEASON_CONFIG[season] || HERO_SEASON_CONFIG.classic;
+}
+
 function isRamadanHeroSeason(season = document.documentElement.dataset.season) {
   return season === 'ramadan' || season === 'last-ten-nights';
 }
 
-function heroAssetsFor(ramadan) {
-  return ramadan
-    ? { desktop: './hero-ramadan.webp', mobile: './hero-ramadan-mobile.webp' }
-    : { desktop: './hero-classic.webp', mobile: './hero-classic-mobile.webp' };
+function heroAssetsFor(seasonOrBool) {
+  if (typeof seasonOrBool === 'boolean') {
+    return seasonOrBool ? HERO_SEASON_CONFIG.ramadan : HERO_SEASON_CONFIG.classic;
+  }
+  const cfg = heroConfigFor(seasonOrBool);
+  return { desktop: cfg.desktop, mobile: cfg.mobile };
 }
 
-function heroCopyHtml(ramadan) {
-  const headingHtml = ramadan
-    ? '<h1><em>رمضان كريم</em></h1><p class="hero-support">اللهم ارحم من كانوا ينتظرونه معنا</p>'
-    : '<h1>نورٌ لقلوبنا<br><em>وأجرٌ لمن نحب</em></h1>';
-  return `<span class="hero-bismillah">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</span>${headingHtml}<p class="hero-subtitle">صدقة جارية على أرواح أحبتنا</p><div class="hero-actions"><button type="button" class="hero-btn hero-btn-primary" data-page="quran">${iconSvg('mushaf')}<span>اقرأ القرآن</span></button><button type="button" class="hero-btn hero-btn-secondary" data-page="dua">${iconSvg('dua')}<span>ادعُ لهم</span></button></div>`;
+function heroCopyHtml(seasonOrBool) {
+  const cfg = typeof seasonOrBool === 'boolean'
+    ? (seasonOrBool ? HERO_SEASON_CONFIG.ramadan : HERO_SEASON_CONFIG.classic)
+    : heroConfigFor(seasonOrBool);
+  const resolved = quran ? resolveHomeVerseFromQuran(quran, cfg.verseRef) : null;
+  const verseText = resolved ? esc(resolved.text) : 'جارٍ تحميل الآية الكريمة…';
+  const refLabel = resolved ? formatVerseRefLabel(resolved) : '';
+  const refHref = resolved ? `#quran/${resolved.surah}/${resolved.ayah}` : '#quran';
+  const seasonHtml = cfg.seasonLabel
+    ? `<span class="hero-season-label">${esc(cfg.seasonLabel)}</span>${cfg.support ? `<p class="hero-support">${esc(cfg.support)}</p>` : ''}`
+    : '';
+  return `<span class="hero-bismillah">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</span><blockquote class="hero-verse">${verseText}</blockquote><a class="hero-verse-ref" href="${refHref}" aria-label="${resolved ? `قراءة ${esc(refLabel)} في المصحف` : 'تصفح المصحف'}"${resolved ? '' : ' hidden'}>${esc(refLabel)}</a>${seasonHtml}<p class="hero-subtitle">صدقة جارية على أرواح أحبتنا</p><div class="hero-actions"><button type="button" class="hero-btn hero-btn-primary" data-page="quran">${iconSvg('mushaf')}<span>اقرأ القرآن</span></button><button type="button" class="hero-btn hero-btn-secondary" data-page="dua">${iconSvg('dua')}<span>ادعُ لهم</span></button></div>`;
+}
+
+function applyHeroVerseToDom(verse, { resolved = false } = {}) {
+  const banner = document.querySelector('#home-hero');
+  if (!banner || !verse) return;
+  if (resolved) heroVerseResolved = true;
+  const textEl = banner.querySelector('.hero-verse');
+  const refEl = banner.querySelector('.hero-verse-ref');
+  if (textEl && textEl.textContent !== verse.text) textEl.textContent = verse.text;
+  if (refEl) {
+    const label = formatVerseRefLabel(verse);
+    if (refEl.textContent !== label) refEl.textContent = label;
+    refEl.setAttribute('href', `#quran/${verse.surah}/${verse.ayah}`);
+    refEl.setAttribute('aria-label', `قراءة ${label} في المصحف`);
+    refEl.hidden = false;
+  }
+}
+
+function ensureHeroVerseLoaded(season = document.documentElement.dataset.season) {
+  const cfg = heroConfigFor(season);
+  const myToken = ++heroVerseToken;
+  if (quran) {
+    const resolved = resolveHomeVerseFromQuran(quran, cfg.verseRef) || heroFallbackFor(season);
+    applyHeroVerseToDom(resolved, { resolved: true });
+    return;
+  }
+  loadQuran()
+    .then(() => {
+      if (myToken !== heroVerseToken || page !== 'home') return;
+      const latestSeason = document.documentElement.dataset.season;
+      const latestCfg = heroConfigFor(latestSeason);
+      if (latestCfg.mode !== cfg.mode) return;
+      const resolved = resolveHomeVerseFromQuran(quran, latestCfg.verseRef) || heroFallbackFor(latestSeason);
+      applyHeroVerseToDom(resolved, { resolved: true });
+    })
+    .catch(() => {
+      if (myToken !== heroVerseToken || page !== 'home') return;
+      const latestSeason = document.documentElement.dataset.season;
+      heroVerseResolved = false;
+      applyHeroVerseToDom(heroFallbackFor(latestSeason), { resolved: false });
+    });
 }
 
 function syncHeroSeason() {
   const banner = document.querySelector('#home-hero');
   if (!banner) return;
-  const ramadan = isRamadanHeroSeason();
-  const mode = ramadan ? 'ramadan' : 'classic';
-  if (banner.dataset.heroMode === mode) return;
-  banner.dataset.heroMode = mode;
-  const assets = heroAssetsFor(ramadan);
+  const season = document.documentElement.dataset.season;
+  const cfg = heroConfigFor(season);
+  if (banner.dataset.heroMode === cfg.mode) return;
+  heroVerseResolved = false;
+  banner.dataset.heroMode = cfg.mode;
   const source = banner.querySelector('.hero-picture source');
   const img = banner.querySelector('.hero-art');
   const copy = banner.querySelector('.hero-copy');
-  if (source) source.srcset = assets.mobile;
+  if (source) source.srcset = cfg.mobile;
   if (img) {
     banner.classList.remove('hero-art-fallback');
-    img.src = assets.desktop;
+    img.src = cfg.desktop;
   }
-  if (copy) copy.innerHTML = heroCopyHtml(ramadan);
+  if (copy) copy.innerHTML = heroCopyHtml(season);
+  ensureHeroVerseLoaded(season);
 }
 
 let heroRetryId = 0;
@@ -1109,14 +1218,13 @@ let heroRetryId = 0;
 function recoverHeroArtwork() {
   const banner = document.querySelector('#home-hero.hero-art-fallback');
   if (!banner) return;
-  const ramadan = isRamadanHeroSeason();
-  const assets = heroAssetsFor(ramadan);
+  const cfg = heroConfigFor(document.documentElement.dataset.season);
   const suffix = `?r=${++heroRetryId}`;
   banner.classList.remove('hero-art-fallback');
   const source = banner.querySelector('.hero-picture source');
   const img = banner.querySelector('.hero-art');
-  if (source) source.srcset = assets.mobile + suffix;
-  if (img) img.src = assets.desktop + suffix;
+  if (source) source.srcset = cfg.mobile + suffix;
+  if (img) img.src = cfg.desktop + suffix;
 }
 
 new MutationObserver(syncHeroSeason).observe(document.documentElement, {
@@ -1232,11 +1340,60 @@ function toggleHomeRecitation() {
 }
 
 function heading(title,sub){return `<div class="page-heading"><span class="eyebrow">وَاذْكُر رَّبَّكَ كَثِيرًا</span><h1>${title}</h1><p>${sub}</p></div>`;}
-function home(){const ramadan=isRamadanHeroSeason();const assets=heroAssetsFor(ramadan);return `<section class="hero-banner" id="home-hero" data-hero-mode="${ramadan?'ramadan':'classic'}"><div class="hero-media" aria-hidden="true"><picture class="hero-picture"><source media="(max-width: 739px)" srcset="${assets.mobile}" type="image/webp"><img class="hero-art" src="${assets.desktop}" alt="" width="1440" height="810" fetchpriority="high" decoding="async" onerror="this.closest('.hero-banner')?.classList.add('hero-art-fallback')"></picture><div class="hero-scrim"></div></div><div class="hero-content"><div class="hero-copy">${heroCopyHtml(ramadan)}</div></div></section>
+let activeHomeVerseRef = null;
+let homeVerseRenderToken = 0;
+let homeVerseResolved = false;
+
+function formatVerseRefLabel(verse) {
+  return `${verse.surahName} · الآية ${num(verse.ayah)}`;
+}
+
+function getCurrentHomeVerse() {
+  if (quran && activeHomeVerseRef) {
+    const resolved = resolveHomeVerseFromQuran(quran, activeHomeVerseRef);
+    if (resolved) return resolved;
+  }
+  return FALLBACK_HOME_VERSE;
+}
+
+function applyHomeVerseToDom(verse, { resolved = false } = {}) {
+  const section = document.querySelector('.verse-section');
+  if (!section || !verse) return;
+  const textEl = section.querySelector('.verse-text');
+  const refEl = section.querySelector('.verse-ref');
+  if (textEl && textEl.textContent !== verse.text) textEl.textContent = verse.text;
+  if (refEl) {
+    const nextLabel = formatVerseRefLabel(verse);
+    if (refEl.textContent !== nextLabel) refEl.textContent = nextLabel;
+    refEl.setAttribute('href', `#quran/${verse.surah}/${verse.ayah}`);
+    refEl.setAttribute('aria-label', `قراءة ${nextLabel} في المصحف`);
+    refEl.hidden = false;
+  }
+  if (resolved) homeVerseResolved = true;
+}
+
+function ensureHomeVerseLoaded(token) {
+  if (quran) {
+    if (!homeVerseResolved) applyHomeVerseToDom(getCurrentHomeVerse(), { resolved: true });
+    return;
+  }
+  loadQuran()
+    .then(() => {
+      if (token !== homeVerseRenderToken || page !== 'home') return;
+      if (!homeVerseResolved) applyHomeVerseToDom(getCurrentHomeVerse(), { resolved: true });
+    })
+    .catch(() => {
+      if (token !== homeVerseRenderToken || page !== 'home') return;
+      // Show safe Ibrahim 14:41 fallback only after genuine dataset failure
+      if (!homeVerseResolved) applyHomeVerseToDom(FALLBACK_HOME_VERSE, { resolved: false });
+    });
+}
+
+function home(){const season=document.documentElement.dataset.season;const cfg=heroConfigFor(season);heroVerseResolved=Boolean(quran);activeHomeVerseRef=pickNextHomeVerseRef();const initialVerse=quran?resolveHomeVerseFromQuran(quran,activeHomeVerseRef):null;homeVerseResolved=Boolean(initialVerse);const verseLabel=initialVerse?formatVerseRefLabel(initialVerse):'';return `<section class="hero-banner" id="home-hero" data-hero-mode="${cfg.mode}"><h1 class="hero-sr-title">صدقة جارية على أرواح أحبتنا</h1><div class="hero-media" aria-hidden="true"><picture class="hero-picture"><source media="(max-width: 739px)" srcset="${cfg.mobile}" type="image/webp"><img class="hero-art" src="${cfg.desktop}" alt="" width="1440" height="480" fetchpriority="high" decoding="async" onerror="this.closest('.hero-banner')?.classList.add('hero-art-fallback')"></picture><div class="hero-scrim"></div></div><div class="hero-content"><div class="hero-copy">${heroCopyHtml(season)}</div></div></section>
 ${memorialSection()}
 ${mediaShowcaseSection()}
-<section class="oc-center" id="offline-media-section" aria-labelledby="offline-media-title"></section><section class="section"><div class="section-title"><div><span class="eyebrow">لحظات تقرّبك إلى الله</span><h2>رفيقك في رحلة الطمأنينة</h2></div><span class="muted">خيرٌ يتجدد كل يوم</span></div><div class="feature-grid">${[['quran','book','القرآن الكريم','اقرأ سور القرآن، واستمع وتابع وردك.'],['azkar','azkar','أذكارك اليومية','أذكار مأثورة ترافق يومك وليلتك.'],['dua','dua','الدعاء حياة','أدعية من القرآن ولمن سكنوا قلوبنا.'],['tasbih','tasbih','المسبحة الإلكترونية','لحظة هدوء، وذكرٌ يطمئن به قلبك.']].map(([p,i,t,d])=>`<button class="feature" data-page="${p}"><span class="feature-icon">${icons[i]}</span><h3>${t}</h3><p>${d}</p><span class="feature-link">${p==='quran'?'تصفح المصحف':'ابدأ الآن'}</span></button>`).join('')}</div></section>
-<section class="quote"><span>✦</span><p>رَبَّنَا اغْفِرْ لِي وَلِوَالِدَيَّ وَلِلْمُؤْمِنِينَ يَوْمَ يَقُومُ الْحِسَابُ</p><small>سورة إبراهيم · الآية ٤١</small></section>`;}
+<section class="oc-center" id="offline-media-section" aria-labelledby="offline-media-title"></section><section class="feature-showcase" aria-labelledby="feature-showcase-heading"><div class="feature-showcase-head"><span class="feature-showcase-eyebrow">لحظات تقرّبك إلى الله</span><h2 id="feature-showcase-heading" class="feature-showcase-title">رفيقك في رحلة الطمأنينة</h2></div><div class="feature-showcase-grid">${[['quran','featureQuran','القرآن الكريم','اقرأ سور القرآن، واستمع وتابع وردك.','تصفح المصحف'],['azkar','featureAzkar','أذكارك اليومية','أذكار مأثورة ترافق يومك وليلتك.','تصفح الأذكار'],['dua','featureDua','الدعاء حياة','أدعية من القرآن ولمن سكنوا قلوبنا.','تصفح الأدعية'],['tasbih','featureTasbih','المسبحة الإلكترونية','لحظة هدوء، وذكرٌ يطمئن به قلبك.','ابدأ التسبيح']].map(([p,i,t,d,cta])=>`<button type="button" class="feature-card" data-page="${p}"><span class="feature-card-corner" aria-hidden="true"></span><span class="feature-card-icon" aria-hidden="true">${iconSvg(i)}</span><span class="feature-card-title">${t}</span><span class="feature-card-desc">${d}</span><span class="feature-card-cta"><span>${cta}</span>${iconSvg('arrowLeft')}</span></button>`).join('')}</div></section>
+<section class="verse-section" aria-label="آية كريمة"><span class="verse-corner verse-corner-tr" aria-hidden="true">${MEMORIAL_CORNER_SVG}</span><span class="verse-corner verse-corner-tl" aria-hidden="true">${MEMORIAL_CORNER_SVG}</span><span class="verse-corner verse-corner-br" aria-hidden="true">${MEMORIAL_CORNER_SVG}</span><span class="verse-corner verse-corner-bl" aria-hidden="true">${MEMORIAL_CORNER_SVG}</span><div class="verse-ornament-row" aria-hidden="true"><span class="verse-divider"></span><svg class="verse-medallion" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="6.5" y="6.5" width="11" height="11" rx="1"/><rect x="6.5" y="6.5" width="11" height="11" rx="1" transform="rotate(45 12 12)"/><circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/></svg><span class="verse-divider"></span></div><blockquote class="verse-text">${initialVerse?esc(initialVerse.text):'جارٍ تحميل الآية الكريمة…'}</blockquote><a class="verse-ref" href="${initialVerse?`#quran/${initialVerse.surah}/${initialVerse.ayah}`:'#quran'}" aria-label="${initialVerse?`قراءة ${esc(verseLabel)} في المصحف`:'تصفح المصحف'}"${initialVerse?'':' hidden'}>${esc(verseLabel)}</a></section>`;}
 const textCacheName = 'quran-uthmani-tanzil-v1.1-marks';
 const textKey = new URL('./' + QURAN_DATASET_FILE, document.baseURI).href;
 function offlineStatus(message) {
@@ -1325,7 +1482,7 @@ window.addEventListener('hashchange', event => {
   if (history.state === null && new URL(event.oldURL).origin === location.origin) history.replaceState({appBack:true}, '');
 });
 
-async function render(){const parsedRec=parseRecitationHash(location.hash,familyReadings);const parts=location.hash.slice(1).split('?')[0].split('/');const nextPage=['home','quran','azkar','dua','tasbih','prayer','qibla','recitations','ramadan'].includes(parts[0]||'home')?(parts[0]||'home'):'home';if(nextPage==='ramadan'&&page==='ramadan'&&ramadanController&&$('#ramadan-video')){updateRamadanDeepLinkUI();return;}if(nextPage!=='home'&&(manualVerifyInFlight||manualVerifyTimer||manualVerifyNotice)){manualVerifyToken++;manualVerifyInFlight=false;clearManualVerifyNotice();}cleanupRamadanPage();page=nextPage;$('.back-row').hidden=page==='home';document.body.classList.toggle('ramadan-page-active',page==='ramadan');nav.syncActiveRoute(page);$('#main').innerHTML=page==='home'?home():page==='ramadan'?ramadanPage():page==='recitations'?familyReadingsPage():page==='quran'?heading('القرآن الكريم','كلام الله، نورٌ يهدي القلوب.')+'<div class="empty" role="status">جارٍ تحميل المصحف الكريم…</div>':page==='dua'?heading('الدعاء حياة','اللهم تقبّل دعاءنا، وارحم أحبتنا.')+`<section class="content-card"><h2>دعاء بصوت جدي</h2><p>من دعائه في الصلاة · ٣:٤٥</p><button class="secondary" data-recording="grandfather-dua.mp3" data-title="دعاء في الصلاة">استمع للدعاء ▷</button></section><label class="dua-filter">موضوع الدعاء <select id="dua-topic"><option value="">كل الأدعية</option>${[...new Set(duas.map(d=>d.topic))].map(t=>'<option>'+t+'</option>').join('')}</select></label><div id="dua-results">${duaCards(duas)}</div>`:page==='azkar'?azkarView():page==='prayer'?prayerView():page==='qibla'?qiblaView():tasbihView();window.scrollTo({top:0});if(page==='ramadan'){bindRamadanPage();return;}const reading = page==='recitations' && !parsedRec.trackId && familyReadings.find(r=>r.surah===Number(parts[1]));if(reading){const hash=location.hash;try{await loadQuran();if(location.hash===hash)showPassage(reading,Number(parts[2]));}catch(error){if(location.hash===hash)$('#main').innerHTML='<p role="alert">'+esc(error.message)+'</p><button class="secondary" id="retry">إعادة المحاولة</button>';if(location.hash===hash)$('#retry').onclick=render;}return;}if(page==='quran'){const currentHash=location.hash;try{await loadQuran();if(location.hash!==currentHash)return;const s=Number(parts[1]);if(s>=1&&s<=114){showSurah(s,Number(parts[2])||0);}else showIndex();}catch(e){if(location.hash===currentHash){$('#main').innerHTML=heading('القرآن الكريم','')+`<div class="empty"><p>${esc(e.message)}</p><button class="primary" id="retry">إعادة المحاولة</button></div>`;$('#retry').onclick=render;}}}if(page==='dua') $('#dua-topic').onchange = event => { const topic = event.target.value; $('#dua-results').innerHTML = duaCards(topic ? duas.filter(d => d.topic === topic) : duas); };if(page==='home'){renderOfflineMediaCard(getOfflineMediaState());const toggleBtn=$('#home-recitation-toggle');if(toggleBtn)toggleBtn.onclick=toggleHomeRecitation;syncHomeRecitationCard();}if(page==='recitations'){const startBtn=$('#rec-start-btn');if(startBtn&&familyReadings[0])startBtn.onclick=()=>{const r=familyReadings[0],src='./'+r.file;if(playing===src){const st=player.getState().state;if(st==='loading'||st==='buffering')return;if(st==='error'){player.retry();return;}player.togglePlayPause();}else playReadingWithResume(r);};document.querySelectorAll('[data-rec-toggle]').forEach(btn=>btn.onclick=()=>{const r=familyReadings.find(item=>item.file===btn.dataset.recToggle);if(!r)return;const src='./'+r.file;if(playing===src){const st=player.getState().state;if(st==='error')player.retry();else player.togglePlayPause();}else playReadingWithResume(r);});document.querySelectorAll('[data-rec-restart]').forEach(btn=>btn.onclick=()=>{const r=familyReadings.find(item=>item.id===btn.dataset.recRestart);if(r)playReadingWithResume(r,{restart:true});});const contBtn=$('#rec-continue-btn');if(contBtn)contBtn.onclick=()=>{const r=familyReadings.find(item=>item.id===contBtn.dataset.continueId);if(!r)return;const src='./'+r.file;if(playing===src){const st=player.getState().state;if(st==='loading'||st==='buffering')return;if(st==='error'){player.retry();return;}player.togglePlayPause();}else playReadingWithResume(r);};const contRst=$('#rec-continue-restart');if(contRst)contRst.onclick=()=>{const r=familyReadings.find(item=>item.id===contRst.dataset.restartId);if(r)playReadingWithResume(r,{restart:true});};document.querySelectorAll('[data-playback-mode]').forEach(btn=>btn.onclick=()=>{const m=btn.dataset.playbackMode;if(!PLAYBACK_MODES.includes(m))return;playbackMode=m;savePlaybackMode(m);document.querySelectorAll('[data-playback-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.playbackMode===m)));});document.querySelectorAll('[data-rec-dl]').forEach(btn=>btn.onclick=()=>{const file=btn.dataset.recDl;const snap=getOfflineMediaState();if(snap.filesStatus?.[file]){openRemoveMediaDialog(file,btn);}else{downloadSingleMediaFile(file);}});document.querySelectorAll('[data-rec-share]').forEach(btn=>btn.onclick=()=>{const r=familyReadings.find(item=>item.id===btn.dataset.recShare);if(r)openShareDialog(r,btn);});if(parsedRec.reading){const targetCard=document.querySelector(`[data-rec-id="${parsedRec.reading.id}"]`);if(targetCard){targetCard.classList.add('rec-highlight');if(parsedRec.timestampSec!==null){const dlCta=document.createElement('button');dlCta.type='button';dlCta.className='rec-deeplink-cta';dlCta.innerHTML=`${MEDIA_PLAY_ICON}<span>الاستماع من ${esc(formatDurationAr(parsedRec.timestampSec))}</span>`;dlCta.onclick=()=>playTrack('./'+parsedRec.reading.file,parsedRec.reading.title,'بصوت جدي',{initialTime:parsedRec.timestampSec,forceRestart:parsedRec.timestampSec===0});targetCard.querySelector('.rec-card-foot')?.prepend(dlCta);}setTimeout(()=>{targetCard.scrollIntoView({block:'center',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});},120);setTimeout(()=>targetCard.classList.remove('rec-highlight'),3500);}}syncRecitationsProgressUI(player.getState());syncRecitationsLibrary(player.getState());syncRecitationsOffline(getOfflineMediaState());}if(page==='azkar')bindAzkar();if(page==='tasbih')bindTasbih();if(page==='prayer')bindPrayer();if(page==='qibla')bindQibla();}
+async function render(){const parsedRec=parseRecitationHash(location.hash,familyReadings);const parts=location.hash.slice(1).split('?')[0].split('/');const nextPage=['home','quran','azkar','dua','tasbih','prayer','qibla','recitations','ramadan'].includes(parts[0]||'home')?(parts[0]||'home'):'home';if(nextPage==='ramadan'&&page==='ramadan'&&ramadanController&&$('#ramadan-video')){updateRamadanDeepLinkUI();return;}if(nextPage!=='home'&&(manualVerifyInFlight||manualVerifyTimer||manualVerifyNotice)){manualVerifyToken++;manualVerifyInFlight=false;clearManualVerifyNotice();}cleanupRamadanPage();page=nextPage;$('.back-row').hidden=page==='home';document.body.classList.toggle('ramadan-page-active',page==='ramadan');nav.syncActiveRoute(page);$('#main').innerHTML=page==='home'?home():page==='ramadan'?ramadanPage():page==='recitations'?familyReadingsPage():page==='quran'?heading('القرآن الكريم','كلام الله، نورٌ يهدي القلوب.')+'<div class="empty" role="status">جارٍ تحميل المصحف الكريم…</div>':page==='dua'?heading('الدعاء حياة','اللهم تقبّل دعاءنا، وارحم أحبتنا.')+`<section class="content-card"><h2>دعاء بصوت جدي</h2><p>من دعائه في الصلاة · ٣:٤٥</p><button class="secondary" data-recording="grandfather-dua.mp3" data-title="دعاء في الصلاة">استمع للدعاء ▷</button></section><label class="dua-filter">موضوع الدعاء <select id="dua-topic"><option value="">كل الأدعية</option>${[...new Set(duas.map(d=>d.topic))].map(t=>'<option>'+t+'</option>').join('')}</select></label><div id="dua-results">${duaCards(duas)}</div>`:page==='azkar'?azkarView():page==='prayer'?prayerView():page==='qibla'?qiblaView():tasbihView();window.scrollTo({top:0});if(page==='ramadan'){bindRamadanPage();return;}const reading = page==='recitations' && !parsedRec.trackId && familyReadings.find(r=>r.surah===Number(parts[1]));if(reading){const hash=location.hash;try{await loadQuran();if(location.hash===hash)showPassage(reading,Number(parts[2]));}catch(error){if(location.hash===hash)$('#main').innerHTML='<p role="alert">'+esc(error.message)+'</p><button class="secondary" id="retry">إعادة المحاولة</button>';if(location.hash===hash)$('#retry').onclick=render;}return;}if(page==='quran'){const currentHash=location.hash;try{await loadQuran();if(location.hash!==currentHash)return;const s=Number(parts[1]);if(s>=1&&s<=114){showSurah(s,Number(parts[2])||0);}else showIndex();}catch(e){if(location.hash===currentHash){$('#main').innerHTML=heading('القرآن الكريم','')+`<div class="empty"><p>${esc(e.message)}</p><button class="primary" id="retry">إعادة المحاولة</button></div>`;$('#retry').onclick=render;}}}if(page==='dua') $('#dua-topic').onchange = event => { const topic = event.target.value; $('#dua-results').innerHTML = duaCards(topic ? duas.filter(d => d.topic === topic) : duas); };if(page==='home'){const vTok=++homeVerseRenderToken;renderOfflineMediaCard(getOfflineMediaState());const toggleBtn=$('#home-recitation-toggle');if(toggleBtn)toggleBtn.onclick=toggleHomeRecitation;syncHomeRecitationCard();ensureHomeVerseLoaded(vTok);ensureHeroVerseLoaded(document.documentElement.dataset.season);}if(page==='recitations'){const startBtn=$('#rec-start-btn');if(startBtn&&familyReadings[0])startBtn.onclick=()=>{const r=familyReadings[0],src='./'+r.file;if(playing===src){const st=player.getState().state;if(st==='loading'||st==='buffering')return;if(st==='error'){player.retry();return;}player.togglePlayPause();}else playReadingWithResume(r);};document.querySelectorAll('[data-rec-toggle]').forEach(btn=>btn.onclick=()=>{const r=familyReadings.find(item=>item.file===btn.dataset.recToggle);if(!r)return;const src='./'+r.file;if(playing===src){const st=player.getState().state;if(st==='error')player.retry();else player.togglePlayPause();}else playReadingWithResume(r);});document.querySelectorAll('[data-rec-restart]').forEach(btn=>btn.onclick=()=>{const r=familyReadings.find(item=>item.id===btn.dataset.recRestart);if(r)playReadingWithResume(r,{restart:true});});const contBtn=$('#rec-continue-btn');if(contBtn)contBtn.onclick=()=>{const r=familyReadings.find(item=>item.id===contBtn.dataset.continueId);if(!r)return;const src='./'+r.file;if(playing===src){const st=player.getState().state;if(st==='loading'||st==='buffering')return;if(st==='error'){player.retry();return;}player.togglePlayPause();}else playReadingWithResume(r);};const contRst=$('#rec-continue-restart');if(contRst)contRst.onclick=()=>{const r=familyReadings.find(item=>item.id===contRst.dataset.restartId);if(r)playReadingWithResume(r,{restart:true});};document.querySelectorAll('[data-playback-mode]').forEach(btn=>btn.onclick=()=>{const m=btn.dataset.playbackMode;if(!PLAYBACK_MODES.includes(m))return;playbackMode=m;savePlaybackMode(m);document.querySelectorAll('[data-playback-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.playbackMode===m)));});document.querySelectorAll('[data-rec-dl]').forEach(btn=>btn.onclick=()=>{const file=btn.dataset.recDl;const snap=getOfflineMediaState();if(snap.filesStatus?.[file]){openRemoveMediaDialog(file,btn);}else{downloadSingleMediaFile(file);}});document.querySelectorAll('[data-rec-share]').forEach(btn=>btn.onclick=()=>{const r=familyReadings.find(item=>item.id===btn.dataset.recShare);if(r)openShareDialog(r,btn);});if(parsedRec.reading){const targetCard=document.querySelector(`[data-rec-id="${parsedRec.reading.id}"]`);if(targetCard){targetCard.classList.add('rec-highlight');if(parsedRec.timestampSec!==null){const dlCta=document.createElement('button');dlCta.type='button';dlCta.className='rec-deeplink-cta';dlCta.innerHTML=`${MEDIA_PLAY_ICON}<span>الاستماع من ${esc(formatDurationAr(parsedRec.timestampSec))}</span>`;dlCta.onclick=()=>playTrack('./'+parsedRec.reading.file,parsedRec.reading.title,'بصوت جدي',{initialTime:parsedRec.timestampSec,forceRestart:parsedRec.timestampSec===0});targetCard.querySelector('.rec-card-foot')?.prepend(dlCta);}setTimeout(()=>{targetCard.scrollIntoView({block:'center',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});},120);setTimeout(()=>targetCard.classList.remove('rec-highlight'),3500);}}syncRecitationsProgressUI(player.getState());syncRecitationsLibrary(player.getState());syncRecitationsOffline(getOfflineMediaState());}if(page==='azkar')bindAzkar();if(page==='tasbih')bindTasbih();if(page==='prayer')bindPrayer();if(page==='qibla')bindQibla();}
 function showIndex(){$('#main').innerHTML=heading('القرآن الكريم','١١٤ سورة · بالرسم العثماني')+`${bookmark?`<button class="resume" id="resume">▤ متابعة القراءة من ${esc(bookmark.name)} · الآية ${num(bookmark.ayah)}</button>`:''}<label class="search"><span>⌕</span><input id="search" type="search" placeholder="ابحث باسم السورة أو رقمها…" aria-label="ابحث باسم السورة أو رقمها"></label><div id="surahs" class="surah-grid"></div>`;if(bookmark)$('#resume').onclick=()=>route(`quran/${bookmark.surah}/${bookmark.ayah}`);const draw=()=>{const query=normalize($('#search').value.trim());const filtered=quran.filter(s=>normalize('سورة '+s.name).includes(query)||String(s.number)===query||num(s.number)===query);$('#surahs').innerHTML=filtered.length?filtered.map(s=>`<a class="surah-card" href="#quran/${s.number}"><span class="surah-number">${num(s.number)}</span><div><h3>${esc(s.name)}</h3><small>${s.revelationType==='Meccan'?'مكية':'مدنية'} · ${num(s.ayahs.length)} آية</small></div><span class="muted">جزء ${num(s.ayahs[0].juz)}</span></a>`).join(''):'<p class="empty">لا توجد سورة بهذا الاسم أو الرقم.</p>';};$('#search').oninput=draw;draw();}
 function showSurah(n, target) {
   const surah = quran[n - 1];
@@ -1467,13 +1624,21 @@ render();
 
 loadQuran().catch(() => {});
 window.addEventListener('online', () => {
-  loadQuran().catch(() => {});
+  loadQuran().then(() => {
+    if (page === 'home' && !homeVerseResolved) applyHomeVerseToDom(getCurrentHomeVerse(), { resolved: true });
+    if (page === 'home' && !heroVerseResolved) ensureHeroVerseLoaded(document.documentElement.dataset.season);
+  }).catch(() => {});
   refreshOfflineMediaStatus().catch(() => {});
   recoverHeroArtwork();
 });
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) refreshOfflineMediaStatus().catch(() => {});
 });
+// Safe hooks for Smart PWA Update System (app-update.js)
+window.__sadaqahGetOfflineBusy = () => getOfflineMediaBusyReason();
+window.__sadaqahFlushProgress = () => {
+  try { window.dispatchEvent(new Event('pagehide')); } catch {}
+};
 
 function setTextIfChanged(el, nextText) {
   if (!el) return;

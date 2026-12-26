@@ -1,6 +1,7 @@
 const scope = self.registration.scope;
 const shellPrefix = 'sadaqah-shell-' + scope + '-';
-const shell = shellPrefix + 'development-53';
+const SW_VERSION = 'development-69';
+const shell = shellPrefix + SW_VERSION;
 const mediaPrefix = 'sadaqah-media-' + scope + '-';
 const mediaCacheName = mediaPrefix + 'v1';
 
@@ -32,12 +33,37 @@ const assets = [
   'recitations.css',
   'ramadan-video.css',
   'offline-center.css',
+  'feature-cards.css',
+  'verse-section.css',
+  'footer.css',
+  'update-toast.css',
+  'home-verses.js',
+  'hero-fallbacks.js',
+  'app-icons.js',
+  'app-update.js',
+  'manifest-builder.js',
   'install.js',
-  'manifest.webmanifest',
+  'manifest-fallback.webmanifest',
   'icon.svg',
   'icon-180.png',
   'icon-192.png',
-  'icon-512.png'
+  'icon-512.png',
+  'icon-classic-16.png',
+  'icon-classic-32.png',
+  'icon-classic-48.png',
+  'icon-classic-180.png',
+  'icon-classic-192.png',
+  'icon-classic-512.png',
+  'icon-classic-maskable-192.png',
+  'icon-classic-maskable-512.png',
+  'icon-ramadan-16.png',
+  'icon-ramadan-32.png',
+  'icon-ramadan-48.png',
+  'icon-ramadan-180.png',
+  'icon-ramadan-192.png',
+  'icon-ramadan-512.png',
+  'icon-ramadan-maskable-192.png',
+  'icon-ramadan-maskable-512.png'
 ];
 
 const mediaTypes = {
@@ -55,6 +81,10 @@ const knownHeroImages = new Set([
   'hero-classic-mobile.webp',
   'hero-ramadan.webp',
   'hero-ramadan-mobile.webp',
+  'hero-last-ten-nights.webp',
+  'hero-last-ten-nights-mobile.webp',
+  'hero-eid-al-fitr.webp',
+  'hero-eid-al-fitr-mobile.webp',
   'recitations-card.webp',
   'ramadan-card.webp',
   'ramadan-video-poster.webp'
@@ -63,6 +93,8 @@ const knownMedia = new Map(
   Object.entries(mediaTypes).map(([file, type]) => [new URL(file, scope).href, type])
 );
 const indexUrl = new URL('./', scope).href;
+const manifestUrl = new URL('manifest.webmanifest', scope).href;
+const manifestFallbackUrl = new URL('manifest-fallback.webmanifest', scope).href;
 
 function parseByteRange(rangeHeader, totalSize) {
   if (typeof rangeHeader !== 'string' || !Number.isInteger(totalSize) || totalSize <= 0) return null;
@@ -158,14 +190,20 @@ self.addEventListener('install', event => {
   event.waitUntil(
     caches.open(shell)
       .then(cache => cache.addAll(assets.map(url => new Request(url, { cache: 'reload' }))))
-      .then(() => self.skipWaiting())
   );
+});
+
+self.addEventListener('message', event => {
+  if (event.data?.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  } else if (event.data?.type === 'GET_VERSION' && event.ports && event.ports[0]) {
+    event.ports[0].postMessage({ version: SW_VERSION });
+  }
 });
 
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
-    const legacy = keys.some(key => key.startsWith(shellPrefix) && /^\d+$/.test(key.slice(shellPrefix.length)));
     await Promise.all(
       keys
         .filter(key =>
@@ -175,10 +213,6 @@ self.addEventListener('activate', event => {
         .map(key => caches.delete(key))
     );
     await self.clients.claim();
-    if (legacy) {
-      const windows = await self.clients.matchAll({ type: 'window' });
-      await Promise.allSettled(windows.map(client => client.navigate(client.url)));
-    }
   })());
 });
 
@@ -206,6 +240,28 @@ self.addEventListener('fetch', event => {
         return resp;
       })
     );
+    return;
+  }
+
+  if (canonicalUrl === manifestUrl) {
+    event.respondWith((async () => {
+      const cache = await caches.open(shell);
+      try {
+        const resp = await fetch(new Request(canonicalUrl, { cache: 'no-cache' }));
+        if (resp && resp.ok) {
+          await cache.put(canonicalUrl, resp.clone());
+          return resp;
+        }
+      } catch {
+        // Offline: fall back to last cached seasonal manifest without clearing data.
+      }
+      return (await cache.match(canonicalUrl))
+        || (await cache.match(manifestFallbackUrl))
+        || new Response('Offline manifest unavailable', {
+        status: 503,
+        headers: { 'Content-Type': 'text/plain; charset=utf-8' }
+      });
+    })());
     return;
   }
 

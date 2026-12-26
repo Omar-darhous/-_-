@@ -1,0 +1,176 @@
+/* ==========================================================================
+   Phase 02.8.3.5 — Accessible Arabic PWA Update Toast
+   ========================================================================== */
+
+.update-toast[hidden] {
+  display: none;
+}
+
+.update-toast {
+  position: fixed;
+  inset-inline: 16px;
+  bottom: 20px;
+  z-index: 65;
+  max-width: 480px;
+  margin-inline: auto;
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 1px solid rgba(212, 175, 55, 0.55);
+  background: linear-gradient(155deg, rgba(18, 60, 48, 0.98) 0%, rgba(8, 28, 21, 0.99) 100%);
+  color: #f8f3e6;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.42), 0 0 0 1px rgba(245, 215, 142, 0.12) inset;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  direction: rtl;
+  text-align: right;
+  font-family: var(--font-ui);
+}
+
+:root[data-theme="light"] .update-toast {
+  background: linear-gradient(155deg, #fbf8f0 0%, #f1ead8 100%);
+  color: #081c15;
+  border-color: rgba(126, 97, 16, 0.5);
+  box-shadow: 0 12px 28px rgba(8, 28, 21, 0.18);
+}
+
+.update-toast[data-mode="success"] {
+  border-color: rgba(94, 214, 152, 0.7);
+}
+
+.update-toast[data-mode="error"] {
+  border-color: rgba(244, 134, 122, 0.75);
+}
+
+.update-toast-body {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.update-toast-title {
+  display: block;
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: var(--gold-warm, #f5d78e);
+  margin-bottom: 2px;
+}
+
+:root[data-theme="light"] .update-toast-title {
+  color: #6b520c;
+}
+
+.update-toast-msg,
+.update-toast-note {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.45;
+  color: inherit;
+  opacity: 0.94;
+}
+
+.update-toast-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.update-btn {
+  min-height: 44px;
+  padding: 8px 16px;
+  border-radius: 10px;
+  font-family: var(--font-ui);
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: opacity 150ms ease, background-color 150ms ease, border-color 150ms ease;
+}
+
+.update-btn:focus-visible {
+  outline: 3px solid var(--gold-warm, #f5d78e);
+  outline-offset: 2px;
+}
+
+:root[data-theme="light"] .update-btn:focus-visible {
+  outline-color: #7e6110;
+}
+
+.update-btn-primary {
+  background: linear-gradient(135deg, #f5d78e 0%, #d4af37 100%);
+  color: #081c15;
+  border: 1px solid #d4af37;
+}
+
+.update-btn-secondary {
+  background: transparent;
+  color: inherit;
+  border: 1px solid rgba(245, 215, 142, 0.48);
+}
+
+:root[data-theme="light"] .update-btn-secondary {
+  border-color: rgba(126, 97, 16, 0.48);
+}
+
+/* Keep clear above persistent audio player and mobile bottom navigation */
+body:has(#player:not([hidden])) .update-toast {
+  bottom: calc(136px + env(safe-area-inset-bottom, 0px));
+}
+
+@media (max-width: 739px) {
+  .update-toast {
+    bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+    padding: 12px 14px;
+  }
+
+  body:has(#player:not([hidden])) .update-toast {
+    bottom: calc(168px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .update-toast-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+
+  /* Compact in-flow waiting bar on mobile (between Back row and main) so header, Back button, video & controls stay unobstructed */
+  .update-toast[data-mode="waiting"] {
+    position: static;
+    top: auto;
+    bottom: auto;
+    inset-inline: auto;
+    margin: 8px 16px 4px;
+    max-width: none;
+    padding: 8px 12px;
+    border-radius: 14px;
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+
+  .update-toast[data-mode="waiting"] .update-toast-title {
+    font-size: 0.86rem;
+    margin-bottom: 1px;
+  }
+
+  .update-toast[data-mode="waiting"] .update-toast-msg {
+    font-size: 0.78rem;
+    line-height: 1.3;
+  }
+
+  .update-toast[data-mode="waiting"] .update-toast-actions {
+    width: auto;
+  }
+
+  .update-toast[data-mode="waiting"] .update-btn {
+    padding: 6px 12px;
+    font-size: 0.82rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .update-toast,
+  .update-btn {
+    transition: none !important;
+  }
+}

@@ -13,6 +13,18 @@ main:has(.hero-banner) > section:not(.hero-banner) {
   margin-inline: auto;
 }
 
+.hero-sr-title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 .hero-banner {
   position: relative;
   width: 100%;
@@ -101,50 +113,85 @@ main:has(.hero-banner) > section:not(.hero-banner) {
 .hero-bismillah {
   display: block;
   font-family: var(--font-display);
-  font-size: clamp(1.25rem, 1.1rem + 0.3vw, 1.5rem);
+  font-size: clamp(1.15rem, 1.02rem + 0.25vw, 1.38rem);
   font-weight: 400;
-  line-height: 1.75;
+  line-height: 1.65;
   color: var(--gold-warm);
-  margin-bottom: 16px;
+  margin-bottom: 10px;
   letter-spacing: 0.02em;
 }
 
-.hero-banner h1 {
+.hero-verse {
+  margin: 0 0 12px;
+  max-width: 34ch;
+  text-wrap: balance;
   font-family: var(--font-display);
   font-weight: 700;
-  font-size: clamp(3.2rem, 2.2rem + 1.65vw, 4.25rem);
-  line-height: 1.38;
-  margin: 0 0 16px;
+  font-size: clamp(1.42rem, 1.08rem + 1.05vw, 2.08rem);
+  line-height: 1.95;
   color: #f8f3e6;
-  text-shadow: 0 2px 16px rgba(0, 0, 0, 0.42);
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.44);
 }
 
-.hero-banner[data-hero-mode="ramadan"] h1 {
-  font-size: clamp(3.6rem, 2.5rem + 2.2vw, 5.2rem);
-  line-height: 1.28;
+.hero-verse-ref[hidden] {
+  display: none;
 }
 
-.hero-banner h1 em {
-  font-style: normal;
+.hero-verse-ref {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 4px 16px;
+  margin-bottom: 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(245, 215, 142, 0.44);
+  background: rgba(8, 28, 21, 0.56);
+  color: var(--gold-warm);
+  font-family: var(--font-ui);
+  font-size: 0.84rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: border-color 160ms ease, background-color 160ms ease;
+}
+
+.hero-verse-ref:hover {
+  border-color: var(--gold-warm);
+  background: rgba(212, 175, 55, 0.16);
+}
+
+.hero-verse-ref:focus-visible {
+  outline: 3px solid var(--gold-royal);
+  outline-offset: 2px;
+}
+
+.hero-season-label {
+  display: block;
+  margin: 0 0 4px;
+  font-family: var(--font-display);
+  font-size: clamp(1.22rem, 1.05rem + 0.35vw, 1.48rem);
+  font-weight: 700;
+  line-height: 1.45;
   color: var(--gold-warm);
 }
 
 .hero-copy .hero-support {
   font-family: var(--font-display);
-  font-size: clamp(1.375rem, 1.2rem + 0.35vw, 1.625rem);
-  line-height: 1.7;
-  color: #f8f3e6;
+  font-size: clamp(1.08rem, 1rem + 0.2vw, 1.24rem);
+  line-height: 1.6;
+  color: #edf4ef;
   margin: 0 0 10px;
 }
 
 .hero-copy .hero-subtitle {
-  font-size: clamp(1.25rem, 1.15rem + 0.2vw, 1.375rem);
-  line-height: 1.75;
+  font-size: clamp(1.05rem, 0.98rem + 0.18vw, 1.18rem);
+  line-height: 1.65;
   color: #e6efe9;
   margin: 0;
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
 }
 
 .hero-subtitle::before,
@@ -249,8 +296,8 @@ main:has(.hero-banner) > section:not(.hero-banner) {
   .hero-media {
     position: relative;
     width: 100%;
-    aspect-ratio: 900 / 814;
-    max-height: 420px;
+    aspect-ratio: 3 / 2;
+    max-height: 290px;
   }
 
   .hero-picture {
@@ -272,19 +319,47 @@ main:has(.hero-banner) > section:not(.hero-banner) {
     object-position: center top;
   }
 
+  .hero-banner[data-hero-mode="last-ten-nights"] .hero-art {
+    object-position: center bottom;
+  }
+
+  .hero-banner[data-hero-mode="eid-al-fitr"] .hero-art {
+    object-position: left center;
+  }
+
   .hero-scrim {
     background: linear-gradient(
       to bottom,
       transparent 0%,
-      transparent 56%,
-      rgba(4, 29, 21, 0.82) 86%,
+      transparent 68%,
+      rgba(4, 29, 21, 0.62) 90%,
+      #041d15 100%
+    );
+  }
+
+  .hero-banner[data-hero-mode="last-ten-nights"] .hero-scrim {
+    background: linear-gradient(
+      to bottom,
+      transparent 0%,
+      transparent 78%,
+      rgba(4, 29, 21, 0.5) 93%,
+      #041d15 100%
+    );
+  }
+
+  .hero-banner[data-hero-mode="eid-al-fitr"] .hero-scrim {
+    background: linear-gradient(
+      to bottom,
+      transparent 0%,
+      transparent 74%,
+      rgba(4, 29, 21, 0.55) 92%,
       #041d15 100%
     );
   }
 
   .hero-content {
     min-height: 0;
-    padding: 8px 20px 36px;
+    padding: 6px 18px 24px;
     justify-content: center;
     text-align: center;
   }
@@ -298,32 +373,44 @@ main:has(.hero-banner) > section:not(.hero-banner) {
   }
 
   .hero-bismillah {
-    font-size: clamp(1.0625rem, 1rem + 0.25vw, 1.25rem);
-    line-height: 1.8;
-    margin-bottom: 14px;
+    font-size: clamp(1.02rem, 0.96rem + 0.2vw, 1.18rem);
+    line-height: 1.5;
+    margin-bottom: 6px;
   }
 
-  .hero-banner h1 {
-    font-size: clamp(2.25rem, 1.85rem + 1.5vw, 2.625rem);
-    line-height: 1.58;
-    margin-bottom: 12px;
+  .hero-verse {
+    font-size: clamp(1.26rem, 1.05rem + 0.95vw, 1.62rem);
+    line-height: 1.78;
+    margin: 0 0 8px;
   }
 
-  .hero-banner[data-hero-mode="ramadan"] h1 {
-    font-size: clamp(2.75rem, 2.1rem + 2.4vw, 3.375rem);
+  .hero-verse-ref {
+    margin-bottom: 8px;
+  }
+
+  .hero-season-label {
+    font-size: clamp(1.1rem, 0.98rem + 0.25vw, 1.28rem);
     line-height: 1.35;
+    margin: 0 0 2px;
   }
 
-  .hero-copy .hero-support,
+  .hero-copy .hero-support {
+    font-size: clamp(0.96rem, 0.9rem + 0.2vw, 1.1rem);
+    line-height: 1.45;
+    margin: 0 0 6px;
+  }
+
   .hero-copy .hero-subtitle {
-    font-size: clamp(1rem, 0.95rem + 0.25vw, 1.25rem);
+    font-size: clamp(0.96rem, 0.9rem + 0.2vw, 1.1rem);
+    line-height: 1.45;
     justify-content: center;
   }
 
   .hero-actions {
     justify-content: center;
     width: 100%;
-    margin-top: 22px;
+    margin-top: 14px;
+    gap: 10px;
   }
 }
 
@@ -336,20 +423,21 @@ main:has(.hero-banner) > section:not(.hero-banner) {
 @media (max-width: 375px), (max-width: 739px) and (max-height: 700px) {
   .hero-media {
     aspect-ratio: auto;
-    height: clamp(175px, 34vh, 230px);
+    height: clamp(185px, 31vh, 225px);
   }
   .hero-content {
-    padding: 4px 14px 22px;
+    padding: 4px 14px 18px;
   }
   .hero-bismillah {
-    margin-bottom: 8px;
-    line-height: 1.55;
+    margin-bottom: 4px;
+    line-height: 1.45;
   }
-  .hero-banner h1 {
+  .hero-verse {
+    line-height: 1.72;
     margin-bottom: 6px;
   }
   .hero-actions {
-    margin-top: 12px;
+    margin-top: 10px;
     gap: 10px;
   }
 }

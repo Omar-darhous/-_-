@@ -460,7 +460,7 @@ test('Phase 02.4 hero WebP assets, seasonal switching, and lazy-avoidance are co
     assert.ok(serverSrc.includes(img), `${img} missing in server.mjs`);
     assert.ok(swSrc.includes(img), `${img} missing in sw.js`);
   }
-  assert.ok(appSrc.includes('isRamadanHeroSeason') && appSrc.includes('نورٌ لقلوبنا') && appSrc.includes('رمضان كريم'));
+  assert.ok(appSrc.includes('isRamadanHeroSeason') && appSrc.includes('heroConfigFor') && appSrc.includes('رمضان كريم'));
   assert.ok(appSrc.includes('اللهم ارحم من كانوا ينتظرونه معنا'));
   assert.ok(heroCss.includes('.hero-banner') && heroCss.includes('prefers-reduced-motion'));
   assert.ok(serverSrc.includes("'.webp': 'image/webp'"));
@@ -1365,9 +1365,9 @@ test('Phase 02.7.2: Offline Media Center summary calculation, edge cases, and re
     readFile('sw.js', 'utf8')
   ]);
   assert.ok(indexSrc.includes('offline-center.css'));
-  assert.ok(buildSrc.includes('offline-center.css') && buildSrc.includes('development-53'));
+  assert.ok(buildSrc.includes('offline-center.css') && buildSrc.includes('development-69'));
   assert.ok(serverSrc.includes('offline-center.css'));
-  assert.ok(swSrc.includes('offline-center.css') && swSrc.includes('development-53'));
+  assert.ok(swSrc.includes('offline-center.css') && swSrc.includes('development-69'));
   assert.ok(swSrc.includes("const mediaCacheName = mediaPrefix + 'v1';"));
   assert.ok(appSrc.includes("container.dataset.ocMounted === 'true'"));
   assert.ok(!appSrc.includes('remove-all-offline-media'));
@@ -1510,8 +1510,8 @@ test('Phase 02.7.2.2 closure: explicit manual verification button, busy/success/
   const smallMobileBlock = cssSrc.slice(cssSrc.indexOf('@media (max-width: 350px)'));
   assert.ok(smallMobileBlock.includes('.oc-btn-primary {\n    min-height: 48px;'));
 
-  // Shell bumped to development-53 while media cache remains v1
-  assert.ok(buildSrc.includes('development-53') && swSrc.includes('development-53'));
+  // Shell bumped to development-69 while media cache remains v1
+  assert.ok(buildSrc.includes('development-69') && swSrc.includes('development-69'));
   assert.ok(swSrc.includes("const mediaCacheName = mediaPrefix + 'v1';"));
 });
 
@@ -1611,8 +1611,8 @@ test('Phase 02.7.2.4 closure: behavioral storage-recovery error clearing and suc
   assert.equal(shouldClear(successNotice, partialSummary), true);
   assert.equal(shouldClear(missingNotice, readySummary), true);
 
-  // Shell bumped to development-53 while media cache stays v1
-  assert.ok(buildSrc.includes('development-53') && swSrc.includes('development-53'));
+  // Shell bumped to development-69 while media cache stays v1
+  assert.ok(buildSrc.includes('development-69') && swSrc.includes('development-69'));
   assert.ok(swSrc.includes("const mediaCacheName = mediaPrefix + 'v1';"));
 });
 
@@ -1650,6 +1650,648 @@ test('Phase 02.7.3.1.1 closure: shared remove dialog always resets copy/context 
   // Bulk download disables removal buttons with Arabic hint
   assert.ok(appSrc.includes("const bulkBusy = summary.status === 'downloading' || summary.status === 'verifying';"));
   assert.ok(appSrc.includes('انتظر اكتمال التحميل قبل الإزالة.'));
-  assert.ok(buildSrc.includes('development-53') && swSrc.includes('development-53'));
+  assert.ok(buildSrc.includes('development-69') && swSrc.includes('development-69'));
+  assert.ok(swSrc.includes("const mediaCacheName = mediaPrefix + 'v1';"));
+});
+
+test('Phase 02.8.1: premium homepage feature cards, dedicated SVG icons, hover stability, and SW 54', async () => {
+  const [appSrc, iconsSrc, cssSrc, indexSrc, buildSrc, serverSrc, swSrc] = await Promise.all([
+    readFile('app.js', 'utf8'),
+    readFile('icons.js', 'utf8'),
+    readFile('feature-cards.css', 'utf8'),
+    readFile('index.html', 'utf8'),
+    readFile('build.mjs', 'utf8'),
+    readFile('server.mjs', 'utf8'),
+    readFile('sw.js', 'utf8')
+  ]);
+
+  for (const snippet of [
+    "['quran','featureQuran','القرآن الكريم','اقرأ سور القرآن، واستمع وتابع وردك.','تصفح المصحف']",
+    "['azkar','featureAzkar','أذكارك اليومية','أذكار مأثورة ترافق يومك وليلتك.','تصفح الأذكار']",
+    "['dua','featureDua','الدعاء حياة','أدعية من القرآن ولمن سكنوا قلوبنا.','تصفح الأدعية']",
+    "['tasbih','featureTasbih','المسبحة الإلكترونية','لحظة هدوء، وذكرٌ يطمئن به قلبك.','ابدأ التسبيح']"
+  ]) {
+    assert.ok(appSrc.includes(snippet), `Missing feature card: ${snippet}`);
+  }
+  assert.ok(appSrc.includes('رفيقك في رحلة الطمأنينة'));
+  assert.ok(appSrc.includes('لحظات تقرّبك إلى الله'));
+
+  for (const icon of ['featureQuran', 'featureAzkar', 'featureDua', 'featureTasbih', 'arrowLeft']) {
+    assert.ok(iconsSrc.includes(`${icon}:`), `Missing icon: ${icon}`);
+  }
+
+  assert.ok(cssSrc.includes('transform: none;'));
+  assert.ok(cssSrc.includes('grid-template-columns: repeat(4, minmax(0, 1fr));'));
+  assert.ok(cssSrc.includes('@media (prefers-reduced-motion: reduce)'));
+
+  assert.ok(indexSrc.includes('feature-cards.css'));
+  assert.ok(buildSrc.includes('feature-cards.css') && buildSrc.includes('development-69'));
+  assert.ok(serverSrc.includes('feature-cards.css'));
+  assert.ok(swSrc.includes('feature-cards.css') && swSrc.includes('development-69'));
+  assert.ok(swSrc.includes("const mediaCacheName = mediaPrefix + 'v1';"));
+});
+
+test('Phase 02.8.1.1 polish: valid spans inside button, 32px/27px icons, #7E6110 light focus, SW 55', async () => {
+  const [appSrc, iconsSrc, cssSrc, buildSrc, swSrc] = await Promise.all([
+    readFile('app.js', 'utf8'),
+    readFile('icons.js', 'utf8'),
+    readFile('feature-cards.css', 'utf8'),
+    readFile('build.mjs', 'utf8'),
+    readFile('sw.js', 'utf8')
+  ]);
+
+  assert.ok(appSrc.includes('<span class="feature-card-title">') && appSrc.includes('<span class="feature-card-desc">'));
+  assert.equal(appSrc.includes('<h3 class="feature-card-title">'), false);
+  assert.equal(appSrc.includes('<p class="feature-card-desc">'), false);
+  assert.ok(cssSrc.includes('width: 32px;') && cssSrc.includes('height: 32px;'));
+  assert.ok(cssSrc.includes('width: 27px;') && cssSrc.includes('height: 27px;'));
+  assert.ok(cssSrc.includes('outline: 3px solid #7E6110;'));
+  assert.ok(iconsSrc.includes('featureTasbih:') && (iconsSrc.match(/<circle /g) || []).length >= 11);
+  assert.ok(buildSrc.includes('development-69') && swSrc.includes('development-69'));
+});
+
+test('Phase 02.8.2: premium Quran verse section, exact preserved verse, separated Azkar icon, SW 56', async () => {
+  const [appSrc, homeVersesSrc, iconsSrc, cssSrc, indexSrc, buildSrc, serverSrc, swSrc] = await Promise.all([
+    readFile('app.js', 'utf8'),
+    readFile('home-verses.js', 'utf8'),
+    readFile('icons.js', 'utf8'),
+    readFile('verse-section.css', 'utf8'),
+    readFile('index.html', 'utf8'),
+    readFile('build.mjs', 'utf8'),
+    readFile('server.mjs', 'utf8'),
+    readFile('sw.js', 'utf8')
+  ]);
+
+  // Exact canonical verse and attribution preserved in FALLBACK_HOME_VERSE
+  assert.ok(homeVersesSrc.includes('رَبَّنَا اغْفِرْ لِي وَلِوَالِدَيَّ وَلِلْمُؤْمِنِينَ يَوْمَ يَقُومُ الْحِسَابُ'));
+  assert.ok(homeVersesSrc.includes('سورة إبراهيم') && homeVersesSrc.includes('ayah: 41'));
+  assert.ok(appSrc.includes('class="verse-section"'));
+
+  // Separated sun (upper-left cx=7.6 cy=7.6) and crescent (lower-right) in featureAzkar
+  assert.ok(iconsSrc.includes('featureAzkar:') && iconsSrc.includes('cx="7.6" cy="7.6"'));
+
+  // Registered in index, build, server, sw; shell bumped to development-69; media cache v1 preserved
+  assert.ok(cssSrc.includes('.verse-section') && cssSrc.includes('line-height: 2.15;'));
+  assert.ok(indexSrc.includes('verse-section.css'));
+  assert.ok(buildSrc.includes('verse-section.css') && buildSrc.includes('development-69'));
+  assert.ok(serverSrc.includes('verse-section.css'));
+  assert.ok(swSrc.includes('verse-section.css') && swSrc.includes('development-69'));
+  assert.ok(swSrc.includes("const mediaCacheName = mediaPrefix + 'v1';"));
+});
+
+test('Phase 02.8.2.1: 40 curated verse references verified against Tanzil dataset, no consecutive duplicates, fallback safe', async () => {
+  const { HOME_VERSE_REFS, FALLBACK_HOME_VERSE, pickNextHomeVerseRef, resolveHomeVerseFromQuran } = await import('./home-verses.js');
+  const quranData = JSON.parse(await readFile(QURAN_DATASET_FILE, 'utf8'));
+
+  assert.equal(HOME_VERSE_REFS.length, 40);
+  const seenKeys = new Set();
+  for (const ref of HOME_VERSE_REFS) {
+    assert.ok(Number.isInteger(ref.surah) && ref.surah >= 1 && ref.surah <= 114);
+    assert.ok(Number.isInteger(ref.ayah) && ref.ayah >= 1);
+    const key = `${ref.surah}:${ref.ayah}`;
+    assert.equal(seenKeys.has(key), false, `Duplicate verse ref: ${key}`);
+    seenKeys.add(key);
+
+    // Every reference resolves verbatim to non-empty canonical Tanzil text & surah name
+    const resolved = resolveHomeVerseFromQuran(quranData, ref);
+    assert.ok(resolved && resolved.text.trim().length > 0 && resolved.surahName.startsWith('سورة'), `Failed to resolve ${key}`);
+  }
+  assert.ok(seenKeys.has('14:41'), 'Must include Ibrahim 14:41');
+  assert.equal(resolveHomeVerseFromQuran(quranData, { surah: 999, ayah: 1 }), null);
+  assert.ok(FALLBACK_HOME_VERSE.surah === 14 && FALLBACK_HOME_VERSE.ayah === 41);
+
+  // No consecutive duplicates with mock sessionStorage
+  const store = new Map();
+  const mockStorage = {
+    getItem: k => store.get(k) ?? null,
+    setItem: (k, v) => store.set(k, v)
+  };
+  let prev = '';
+  for (let i = 0; i < 50; i++) {
+    const picked = pickNextHomeVerseRef({ storage: mockStorage });
+    const k = `${picked.surah}:${picked.ayah}`;
+    assert.notEqual(k, prev, `Consecutive duplicate at step ${i}: ${k}`);
+    prev = k;
+  }
+
+  // Safe in-memory fallback when sessionStorage throws
+  const brokenStorage = {
+    getItem: () => { throw new Error('blocked'); },
+    setItem: () => { throw new Error('blocked'); }
+  };
+  const firstFallback = pickNextHomeVerseRef({ storage: brokenStorage, rng: () => 0 });
+  const secondFallback = pickNextHomeVerseRef({ storage: brokenStorage, rng: () => 0 });
+  assert.notEqual(`${firstFallback.surah}:${firstFallback.ayah}`, `${secondFallback.surah}:${secondFallback.ayah}`);
+
+  const [buildSrc, serverSrc, swSrc] = await Promise.all([
+    readFile('build.mjs', 'utf8'),
+    readFile('server.mjs', 'utf8'),
+    readFile('sw.js', 'utf8')
+  ]);
+  assert.ok(buildSrc.includes('home-verses.js') && buildSrc.includes('development-69'));
+  assert.ok(serverSrc.includes('home-verses.js'));
+  assert.ok(swSrc.includes('home-verses.js') && swSrc.includes('development-69'));
+});
+
+test('Phase 02.8.2.2 closure: setItem-throws dedupe, exact canonical text for all 40 verses, loading placeholder, online recovery', async () => {
+  const { HOME_VERSE_REFS, pickNextHomeVerseRef, resolveHomeVerseFromQuran } = await import('./home-verses.js');
+  const quranData = JSON.parse(await readFile(QURAN_DATASET_FILE, 'utf8'));
+
+  // 1. Exact byte-for-byte canonical Tanzil text equality (with diacritics) for all 40 verses
+  for (const ref of HOME_VERSE_REFS) {
+    const surah = quranData.find(s => s.number === ref.surah);
+    const ayah = surah.ayahs.find(a => a.numberInSurah === ref.ayah);
+    const resolved = resolveHomeVerseFromQuran(quranData, ref);
+    assert.equal(resolved.text, ayah.text.replace(/^\uFEFF/, ''), `Text mismatch at ${ref.surah}:${ref.ayah}`);
+  }
+
+  // 2. When getItem succeeds with stale key and setItem throws, in-memory key wins (no consecutive duplicate)
+  const staleStorage = {
+    getItem: () => '94:5',
+    setItem: () => { throw new Error('QuotaExceededError'); }
+  };
+  const first = pickNextHomeVerseRef({ storage: staleStorage, rng: () => 0 });
+  const second = pickNextHomeVerseRef({ storage: staleStorage, rng: () => 0 });
+  const third = pickNextHomeVerseRef({ storage: staleStorage, rng: () => 0 });
+  assert.notEqual(`${first.surah}:${first.ayah}`, `${second.surah}:${second.ayah}`);
+  assert.notEqual(`${second.surah}:${second.ayah}`, `${third.surah}:${third.ayah}`);
+
+  // 3. Loading placeholder & online recovery without reroll
+  const [appSrc, buildSrc, swSrc] = await Promise.all([
+    readFile('app.js', 'utf8'),
+    readFile('build.mjs', 'utf8'),
+    readFile('sw.js', 'utf8')
+  ]);
+  assert.ok(appSrc.includes('جارٍ تحميل الآية الكريمة…'));
+  assert.ok(appSrc.includes('let homeVerseResolved = false;'));
+  assert.ok(appSrc.includes("if (page === 'home' && !homeVerseResolved) applyHomeVerseToDom(getCurrentHomeVerse(), { resolved: true });"));
+  assert.ok(buildSrc.includes('development-69') && swSrc.includes('development-69'));
+});
+
+test('Phase 02.8.3: premium shared footer, preserved IDs/attribution, .verse-ref[hidden], SW 59', async () => {
+  const [htmlSrc, footerCss, verseCss, buildSrc, serverSrc, swSrc] = await Promise.all([
+    readFile('index.html', 'utf8'),
+    readFile('footer.css', 'utf8'),
+    readFile('verse-section.css', 'utf8'),
+    readFile('build.mjs', 'utf8'),
+    readFile('server.mjs', 'utf8'),
+    readFile('sw.js', 'utf8')
+  ]);
+
+  assert.ok(verseCss.includes('.verse-ref[hidden]') && verseCss.includes('display: none;'));
+  assert.ok(htmlSrc.includes('class="site-footer"'));
+  assert.ok(htmlSrc.includes('id="quran-offline"'));
+  assert.ok(htmlSrc.includes('id="install-app"'));
+  assert.ok(htmlSrc.includes('اللهم اجعل لهم من كل حرفٍ يُقرأ نورًا'));
+  assert.ok(htmlSrc.includes('https://tanzil.net') && htmlSrc.includes('CC BY 3.0'));
+  assert.ok(htmlSrc.includes('footer.css') && footerCss.includes('footer.site-footer'));
+  assert.ok(buildSrc.includes('footer.css') && buildSrc.includes('development-69'));
+  assert.ok(serverSrc.includes('footer.css'));
+  assert.ok(swSrc.includes('footer.css') && swSrc.includes('development-69'));
+  assert.ok(swSrc.includes("const mediaCacheName = mediaPrefix + 'v1';"));
+});
+
+test('Phase 02.8.3.1: compact footer without links row, #install-app[hidden], SVG label preserved, player clearance, SW 60', async () => {
+  const [htmlSrc, footerCss, installSrc, buildSrc, swSrc] = await Promise.all([
+    readFile('index.html', 'utf8'),
+    readFile('footer.css', 'utf8'),
+    readFile('install.js', 'utf8'),
+    readFile('build.mjs', 'utf8'),
+    readFile('sw.js', 'utf8')
+  ]);
+
+  assert.equal(htmlSrc.includes('footer-links'), false);
+  assert.equal(footerCss.includes('.footer-links'), false);
+  assert.ok(htmlSrc.includes('class="install-label"'));
+  assert.ok(installSrc.includes("button.querySelector('.install-label')"));
+  assert.ok(footerCss.includes('#install-app[hidden]'));
+  assert.ok(footerCss.includes('body:has(#player:not([hidden])) footer.site-footer'));
+  assert.equal(footerCss.includes('body.has-active-player'), false);
+  assert.ok(buildSrc.includes('development-69') && swSrc.includes('development-69'));
+});
+
+test('Phase 02.8.3.3: seasonal Hero variants, 4 new WebPs, canonical verses (14:41, 2:183, 97:3, 10:58), SW 61', async () => {
+  const { resolveHomeVerseFromQuran } = await import('./home-verses.js');
+  const quranData = JSON.parse(await readFile(QURAN_DATASET_FILE, 'utf8'));
+  const [appSrc, buildSrc, serverSrc, swSrc] = await Promise.all([
+    readFile('app.js', 'utf8'),
+    readFile('build.mjs', 'utf8'),
+    readFile('server.mjs', 'utf8'),
+    readFile('sw.js', 'utf8')
+  ]);
+
+  // All 4 seasonal hero verses resolve verbatim from canonical Tanzil dataset
+  for (const [surah, ayah] of [[14, 41], [2, 183], [97, 3], [10, 58]]) {
+    const resolved = resolveHomeVerseFromQuran(quranData, { surah, ayah });
+    assert.ok(resolved && resolved.text.trim().length > 0, `Missing seasonal hero verse ${surah}:${ayah}`);
+  }
+
+  // Exact structural order inside heroCopyHtml: Bismillah -> verse -> attribution -> season label
+  const bismillahIdx = appSrc.indexOf('<span class="hero-bismillah">');
+  const verseIdx = appSrc.indexOf('<blockquote class="hero-verse">', bismillahIdx);
+  const refIdx = appSrc.indexOf('<a class="hero-verse-ref"', verseIdx);
+  const labelIdx = appSrc.indexOf('${seasonHtml}', refIdx);
+  assert.ok(bismillahIdx > 0 && verseIdx > bismillahIdx && refIdx > verseIdx && labelIdx > refIdx);
+
+  // Seasonal labels present verbatim
+  for (const lbl of ['رمضان كريم', 'العشر الأواخر من رمضان', 'عيد فطر مبارك']) {
+    assert.ok(appSrc.includes(lbl), `Missing seasonal label: ${lbl}`);
+  }
+
+  // All 4 new WebP files exist and are registered
+  for (const asset of [
+    'hero-last-ten-nights.webp',
+    'hero-last-ten-nights-mobile.webp',
+    'hero-eid-al-fitr.webp',
+    'hero-eid-al-fitr-mobile.webp'
+  ]) {
+    const info = await stat(asset);
+    assert.ok(info.size > 5000, `${asset} unexpectedly small: ${info.size}`);
+    assert.ok(buildSrc.includes(asset), `${asset} missing in build.mjs`);
+    assert.ok(serverSrc.includes(asset), `${asset} missing in server.mjs`);
+    assert.ok(swSrc.includes(asset), `${asset} missing in sw.js`);
+  }
+
+  assert.ok(buildSrc.includes('development-69') && swSrc.includes('development-69'));
+  assert.ok(swSrc.includes("const mediaCacheName = mediaPrefix + 'v1';"));
+});
+
+
+test('Phase 02.8.3.3.1 closure: exact seasonal fallback verses, hidden semantic h1, 44px ref target, SW 62', async () => {
+  const { resolveHomeVerseFromQuran } = await import('./home-verses.js');
+  const { SEASONAL_HERO_FALLBACKS } = await import('./hero-fallbacks.js');
+  const quranData = JSON.parse(await readFile(QURAN_DATASET_FILE, 'utf8'));
+  const [appSrc, heroCss, buildSrc, serverSrc, swSrc] = await Promise.all([
+    readFile('app.js', 'utf8'),
+    readFile('hero.css', 'utf8'),
+    readFile('build.mjs', 'utf8'),
+    readFile('server.mjs', 'utf8'),
+    readFile('sw.js', 'utf8')
+  ]);
+
+  // Every season's fallback matches canonical Tanzil dataset byte-for-byte
+  const expected = {
+    classic: [14, 41],
+    'pre-ramadan': [14, 41],
+    ramadan: [2, 183],
+    'last-ten-nights': [97, 3],
+    'eid-al-fitr': [10, 58]
+  };
+  for (const [season, [surah, ayah]] of Object.entries(expected)) {
+    const canonical = resolveHomeVerseFromQuran(quranData, { surah, ayah });
+    const fb = SEASONAL_HERO_FALLBACKS[season];
+    assert.ok(fb, `Missing fallback for ${season}`);
+    assert.equal(fb.surah, canonical.surah);
+    assert.equal(fb.ayah, canonical.ayah);
+    assert.equal(fb.surahName, canonical.surahName);
+    assert.equal(fb.text, canonical.text, `Fallback text mismatch for ${season}`);
+  }
+
+  // Ramadan, Last Ten Nights, and Eid fallbacks must NOT be Ibrahim 14:41
+  assert.notEqual(SEASONAL_HERO_FALLBACKS.ramadan.surah, 14);
+  assert.notEqual(SEASONAL_HERO_FALLBACKS['last-ten-nights'].surah, 14);
+  assert.notEqual(SEASONAL_HERO_FALLBACKS['eid-al-fitr'].surah, 14);
+
+  // Visually hidden semantic h1 restored outside Bismillah/verse sequence
+  const h1Idx = appSrc.indexOf('<h1 class="hero-sr-title">');
+  const copyIdx = appSrc.indexOf('<div class="hero-copy">${heroCopyHtml(season)}</div>', h1Idx);
+  assert.ok(h1Idx > 0 && copyIdx > h1Idx, 'Semantic h1 must be outside hero-copy verse sequence');
+  assert.ok(heroCss.includes('.hero-sr-title') && heroCss.includes('clip: rect(0, 0, 0, 0);'));
+
+  // Verse attribution link has >=44px effective target
+  assert.ok(heroCss.includes('.hero-verse-ref') && heroCss.includes('min-height: 44px;'));
+
+  // Seasonal fallback module generated and registered everywhere
+  assert.ok(appSrc.includes('SEASONAL_HERO_FALLBACKS') && appSrc.includes('heroFallbackFor('));
+  assert.ok(appSrc.includes('heroVerseResolved'));
+  assert.ok(buildSrc.includes('hero-fallbacks.js') && serverSrc.includes('hero-fallbacks.js') && swSrc.includes('hero-fallbacks.js'));
+  assert.ok(buildSrc.includes('development-69') && swSrc.includes('development-69'));
+  assert.ok(swSrc.includes("const mediaCacheName = mediaPrefix + 'v1';"));
+});
+
+
+test('Phase 02.8.3.4: seasonal PWA icons, exact PNG dimensions, separate maskable entries, SW 63', async () => {
+  const { iconVariantForSeason, iconUrl, ICON_VERSION } = await import('./app-icons.js');
+  const [manifestRaw, indexSrc, buildSrc, serverSrc, swSrc] = await Promise.all([
+    readFile('manifest.webmanifest', 'utf8'),
+    readFile('index.html', 'utf8'),
+    readFile('build.mjs', 'utf8'),
+    readFile('server.mjs', 'utf8'),
+    readFile('sw.js', 'utf8')
+  ]);
+
+  // 1. All 5 seasonal mappings
+  assert.equal(iconVariantForSeason('classic'), 'classic');
+  assert.equal(iconVariantForSeason('pre-ramadan'), 'classic');
+  assert.equal(iconVariantForSeason('eid-al-fitr'), 'classic');
+  assert.equal(iconVariantForSeason('ramadan'), 'ramadan');
+  assert.equal(iconVariantForSeason('last-ten-nights'), 'ramadan');
+  assert.equal(iconUrl('ramadan', 32), `./icon-ramadan-32.png?v=${ICON_VERSION}`);
+  assert.equal(iconUrl('classic', 512, { maskable: true }), `./icon-classic-maskable-512.png?v=${ICON_VERSION}`);
+
+  // 2. Verify all 16 generated PNGs exist with exact IHDR dimensions & valid PNG header
+  const pngSig = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  const specs = [];
+  for (const variant of ['classic', 'ramadan']) {
+    for (const sz of [16, 32, 48, 180, 192, 512]) specs.push([`icon-${variant}-${sz}.png`, sz]);
+    for (const sz of [192, 512]) specs.push([`icon-${variant}-maskable-${sz}.png`, sz]);
+  }
+  for (const [file, expectedSize] of specs) {
+    const buf = await readFile(file);
+    assert.ok(buf.length > 100 && buf.subarray(0, 8).equals(pngSig), `${file} is not a valid PNG`);
+    const width = buf.readUInt32BE(16);
+    const height = buf.readUInt32BE(20);
+    assert.equal(width, expectedSize, `${file} width mismatch`);
+    assert.equal(height, expectedSize, `${file} height mismatch`);
+    assert.ok(buildSrc.includes(file), `${file} missing from build.mjs`);
+    assert.ok(serverSrc.includes(file), `${file} missing from server.mjs`);
+    assert.ok(swSrc.includes(file), `${file} missing from sw.js`);
+  }
+
+  // 3. Standards-compliant manifest preserving app identity & separate any/maskable purposes
+  const manifest = JSON.parse(manifestRaw);
+  assert.equal(manifest.id, './');
+  assert.equal(manifest.start_url, './');
+  assert.equal(manifest.scope, './');
+  assert.equal(manifest.name, 'صدقة جارية');
+  assert.equal(manifest.short_name, 'صدقة جارية');
+  assert.equal(manifest.display, 'standalone');
+  assert.ok(Array.isArray(manifest.icons) && manifest.icons.length === 4);
+  const purposes = manifest.icons.map(i => `${i.sizes}:${i.purpose}`).sort();
+  assert.deepEqual(purposes, ['192x192:any', '192x192:maskable', '512x512:any', '512x512:maskable']);
+  for (const icon of manifest.icons) {
+    assert.ok(icon.src.includes(`?v=${ICON_VERSION}`), `Manifest icon missing version query: ${icon.src}`);
+  }
+
+  // 4. Static head links, registration & SW version
+  assert.ok(indexSrc.includes('icon-classic-16.png?v=2') && indexSrc.includes('icon-classic-32.png?v=2') && indexSrc.includes('icon-classic-48.png?v=2'));
+  assert.ok(indexSrc.includes('apple-touch-icon') && indexSrc.includes('icon-classic-180.png?v=2'));
+  assert.ok(indexSrc.includes('./manifest.webmanifest'));
+  assert.ok(buildSrc.includes('app-icons.js') && serverSrc.includes('app-icons.js') && swSrc.includes('app-icons.js'));
+  assert.ok(buildSrc.includes('development-69') && swSrc.includes('development-69'));
+  assert.ok(swSrc.includes("const mediaCacheName = mediaPrefix + 'v1';"));
+});
+
+
+test('Phase 02.8.3.4.1: dynamic seasonal manifest endpoint, all 5 season dates, preview isolation, SW 64', async () => {
+  const { buildSeasonalManifest } = await import('./manifest-builder.js');
+  const { default: vercelHandler } = await import('./api/manifest.js');
+  const [vercelRaw, buildSrc, serverSrc, swSrc] = await Promise.all([
+    readFile('vercel.json', 'utf8'),
+    readFile('build.mjs', 'utf8'),
+    readFile('server.mjs', 'utf8'),
+    readFile('sw.js', 'utf8')
+  ]);
+
+  // 1. All 5 seasonal dates map cleanly to expected icon variant via real Cairo Hijri schedule
+  const simulatedDates = [
+    ['classic', Date.parse('2026-08-15T12:00:00Z'), 'classic'],
+    ['pre-ramadan', Date.parse('2027-02-05T12:00:00Z'), 'classic'],
+    ['ramadan', Date.parse('2027-02-12T12:00:00Z'), 'ramadan'],
+    ['last-ten-nights', Date.parse('2027-03-03T12:00:00Z'), 'ramadan'],
+    ['eid-al-fitr', Date.parse('2027-03-10T12:00:00Z'), 'classic']
+  ];
+  for (const [expectedSeason, ts, expectedVariant] of simulatedDates) {
+    const built = buildSeasonalManifest(ts);
+    assert.equal(built.season, expectedSeason, `Expected ${expectedSeason} at ${new Date(ts).toISOString()}, got ${built.season}`);
+    assert.equal(built.variant, expectedVariant);
+    assert.equal(built.manifest.id, './');
+    assert.equal(built.manifest.scope, './');
+    assert.equal(built.manifest.start_url, './');
+    assert.equal(built.manifest.name, 'صدقة جارية');
+    assert.ok(built.maxAgeSec >= 60 && built.maxAgeSec <= 300);
+    for (const ic of built.manifest.icons) {
+      assert.ok(ic.src.startsWith(`icon-${expectedVariant}-`), `Wrong icon src for ${expectedSeason}: ${ic.src}`);
+    }
+  }
+
+  // 2. Actual HTTP server serves seasonal manifest JSON & ignores ?season= / ?date= preview params
+  let activeNow = Date.parse('2027-02-12T12:00:00Z'); // Ramadan
+  const srv = createAppServer(process.cwd(), { nowProvider: () => activeNow });
+  await new Promise(resolve => srv.listen(0, '127.0.0.1', resolve));
+  const { port } = srv.address();
+  try {
+    const ramRes = await fetch(`http://127.0.0.1:${port}/manifest.webmanifest?season=classic`);
+    assert.equal(ramRes.status, 200);
+    assert.ok(ramRes.headers.get('content-type').includes('application/manifest+json'));
+    assert.ok(ramRes.headers.get('cache-control').includes('s-maxage='));
+    const ramJson = await ramRes.json();
+    assert.ok(ramJson.icons.every(i => i.src.startsWith('icon-ramadan-')));
+    for (const ic of ramJson.icons) {
+      const iRes = await fetch(`http://127.0.0.1:${port}/${ic.src}`);
+      assert.equal(iRes.status, 200);
+      assert.equal(iRes.headers.get('content-type'), 'image/png');
+    }
+
+    // Switch clock to Classic & verify ?season=ramadan is ignored
+    activeNow = Date.parse('2026-08-15T12:00:00Z');
+    const clsRes = await fetch(`http://127.0.0.1:${port}/manifest.webmanifest?season=ramadan`);
+    const clsJson = await clsRes.json();
+    assert.ok(clsJson.icons.every(i => i.src.startsWith('icon-classic-')));
+  } finally {
+    srv.close();
+  }
+
+  // 3. Vercel serverless handler contract (GET 200 + headers, POST 405)
+  const makeMockRes = () => {
+    const headers = {};
+    return {
+      statusCode: 0,
+      body: '',
+      headers,
+      setHeader(k, v) { headers[k.toLowerCase()] = v; },
+      status(code) { this.statusCode = code; return this; },
+      send(b) { this.body = b; return this; },
+      end(b = '') { this.body = b; return this; }
+    };
+  };
+  const getRes = makeMockRes();
+  vercelHandler({ method: 'GET', url: '/manifest.webmanifest?season=ramadan' }, getRes);
+  assert.equal(getRes.statusCode, 200);
+  assert.ok(getRes.headers['content-type'].includes('application/manifest+json'));
+  assert.equal(JSON.parse(getRes.body).id, './');
+  const postRes = makeMockRes();
+  vercelHandler({ method: 'POST', url: '/manifest.webmanifest' }, postRes);
+  assert.equal(postRes.statusCode, 405);
+
+  // 4. Vercel rewrite, SW network-first manifest fallback, shell bumped to development-69, media cache v1 preserved
+  const vercel = JSON.parse(vercelRaw);
+  assert.ok(vercel.rewrites.some(r => r.source === '/manifest.webmanifest' && r.destination === '/api/manifest'));
+  assert.ok(swSrc.includes('canonicalUrl === manifestUrl') && swSrc.includes("cache: 'no-cache'"));
+  assert.ok(buildSrc.includes('manifest-builder.js') && serverSrc.includes('manifest-builder.js') && swSrc.includes('manifest-builder.js'));
+  assert.ok(buildSrc.includes('development-69') && swSrc.includes('development-69'));
+  assert.ok(swSrc.includes("const mediaCacheName = mediaPrefix + 'v1';"));
+});
+
+
+test('Phase 02.8.3.5: non-shadowing manifest fallback, smart SW update flow, no unconditional skipWaiting, SW 65', async () => {
+  const [appUpdateSrc, updateCss, installSrc, indexSrc, buildSrc, serverSrc, swSrc] = await Promise.all([
+    readFile('app-update.js', 'utf8'),
+    readFile('update-toast.css', 'utf8'),
+    readFile('install.js', 'utf8'),
+    readFile('index.html', 'utf8'),
+    readFile('build.mjs', 'utf8'),
+    readFile('server.mjs', 'utf8'),
+    readFile('sw.js', 'utf8')
+  ]);
+
+  // 1. Static fallback is differently named so Vercel never shadows /manifest.webmanifest -> /api/manifest
+  assert.ok(buildSrc.includes("rm('dist/manifest.webmanifest'") && buildSrc.includes('dist/manifest-fallback.webmanifest'));
+  assert.ok(swSrc.includes('manifest-fallback.webmanifest') && swSrc.includes('manifestFallbackUrl'));
+  assert.ok(serverSrc.includes('manifest-fallback.webmanifest'));
+
+  // 2. sw.js has NO unconditional skipWaiting() in install and NO legacy client.navigate() in activate
+  const installBlock = swSrc.slice(swSrc.indexOf("addEventListener('install'"), swSrc.indexOf("addEventListener('message'"));
+  assert.equal(installBlock.includes('skipWaiting'), false, 'install must not unconditionally skipWaiting');
+  assert.ok(swSrc.includes("event.data?.type === 'SKIP_WAITING'"));
+  assert.equal(swSrc.includes('client.navigate('), false, 'activate must not force client.navigate');
+
+  // 3. Smart updater Arabic copy, guards, manual button, reduced motion, no reload loops
+  for (const text of [
+    'يتوفر تحديث جديد',
+    'إصدار جديد من صدقة جارية متاح الآن.',
+    'تحديث الآن',
+    'لاحقًا',
+    'تم تحديث التطبيق بنجاح.'
+  ]) {
+    assert.ok(appUpdateSrc.includes(text), `Missing Arabic update copy: ${text}`);
+  }
+  assert.ok(appUpdateSrc.includes('hadController') && appUpdateSrc.includes('updateApproved') && appUpdateSrc.includes('isReloading'));
+  assert.ok(appUpdateSrc.includes('BroadcastChannel') && appUpdateSrc.includes('isAppBusyForUpdate'));
+  assert.ok(indexSrc.includes('update-toast.css'));
+  assert.equal((indexSrc.match(/data-check-update/g) || []).length, 2, 'Manual check button must exist in both desktop & mobile More menus');
+  assert.ok(installSrc.includes('initAppUpdater()'));
+  assert.equal(installSrc.includes('location.reload()'), false, 'install.js must not unconditionally reload on controllerchange');
+  assert.ok(updateCss.includes('prefers-reduced-motion') && updateCss.includes('min-height: 44px'));
+
+  // 4. Shell bumped to development-69, media cache v1 preserved
+  assert.ok(buildSrc.includes('development-69') && swSrc.includes('development-69'));
+  assert.ok(swSrc.includes("const mediaCacheName = mediaPrefix + 'v1';"));
+});
+
+
+test('Phase 02.8.3.5.1 closure: dev/dist manifest-fallback 200, SW GET_VERSION, busy recheck before reload, SW 66', async () => {
+  const [appUpdateSrc, swSrc, buildSrc] = await Promise.all([
+    readFile('app-update.js', 'utf8'),
+    readFile('sw.js', 'utf8'),
+    readFile('build.mjs', 'utf8')
+  ]);
+
+  // 1. Critical playback safety: controllerchange calls performSafeReload() which always rechecks isAppBusyForUpdate()
+  assert.ok(appUpdateSrc.includes('function performSafeReload()'));
+  assert.ok(appUpdateSrc.includes('deferredReloadPending = true;'));
+  assert.ok(appUpdateSrc.includes('if (isExpectedVersionConfirmed() && (updateApproved || activationRequested || deferredReloadPending)) {\n      performSafeReload();'));
+  assert.equal(appUpdateSrc.includes('if (updateApproved && !isReloading) {\n      isReloading = true;\n      location.reload();'), false);
+  // Avoid rebuilding unchanged waiting UI repeatedly
+  assert.ok(appUpdateSrc.includes("if (!el.hidden && el.dataset.mode === 'waiting' && lastWaitingReason === reason) return;"));
+
+  // 2. Genuine SW build version tracking via GET_VERSION message
+  assert.ok(swSrc.includes("const SW_VERSION = 'development-69';"));
+  assert.ok(swSrc.includes("event.data?.type === 'GET_VERSION'"));
+  assert.ok(appUpdateSrc.includes('function queryWorkerVersion(worker)'));
+  assert.ok(appUpdateSrc.includes('waitingVersion') && appUpdateSrc.includes('expectedVersion'));
+  assert.ok(buildSrc.includes('development-69'));
+
+  // 3. Dev server (repo root) AND dist server both return 200 application/manifest+json for /manifest-fallback.webmanifest
+  const devSrv = createAppServer(process.cwd());
+  await new Promise(r => devSrv.listen(0, '127.0.0.1', r));
+  try {
+    const res = await fetch(`http://127.0.0.1:${devSrv.address().port}/manifest-fallback.webmanifest`);
+    assert.equal(res.status, 200, 'Dev server must return 200 for /manifest-fallback.webmanifest');
+    assert.ok(res.headers.get('content-type').includes('application/manifest+json'));
+    const json = await res.json();
+    assert.equal(json.id, './');
+  } finally {
+    devSrv.close();
+  }
+});
+
+
+test('Phase 02.8.3.5.2 final closure: activationConfirmed gate, strict version match, bulk guard, top mobile waiting pill, SW 67', async () => {
+  const [appUpdateSrc, appSrc, updateCss, swSrc, buildSrc] = await Promise.all([
+    readFile('app-update.js', 'utf8'),
+    readFile('app.js', 'utf8'),
+    readFile('update-toast.css', 'utf8'),
+    readFile('sw.js', 'utf8'),
+    readFile('build.mjs', 'utf8')
+  ]);
+
+  // 1. Separate activationRequested from confirmedVersion (scoped to actual worker/version)
+  assert.ok(appUpdateSrc.includes('let activationRequested = false;'));
+  assert.ok(appUpdateSrc.includes("let confirmedVersion = '';"));
+  assert.ok(appUpdateSrc.includes('if (isReloading || !isExpectedVersionConfirmed()) return;'));
+  assert.ok(appUpdateSrc.includes('confirmedVersion = activeVer;'));
+
+  // 2. queryWorkerVersion never falls back to scriptURL; restorePostReloadState requires exact non-empty match
+  assert.equal(appUpdateSrc.includes("done(worker.scriptURL"), false);
+  assert.ok(appUpdateSrc.includes("const timer = setTimeout(() => done(''), 1000);"));
+  assert.ok(appUpdateSrc.includes('if (!targetVersion || !navigator.serviceWorker?.controller) return;'));
+  assert.ok(appUpdateSrc.includes('if (!activeVer || activeVer !== targetVersion) return;'));
+
+  // 3. Aggregate bulk-download status included in getOfflineMediaBusyReason()
+  const offSrc = await readFile('offline-media.js', 'utf8');
+  assert.ok(offSrc.includes("if (activeDownload || activeSingleDownloads.size > 0 || state.status === 'downloading')"));
+  assert.ok(appSrc.includes('window.__sadaqahGetOfflineBusy = () => getOfflineMediaBusyReason();'));
+
+  // 4. Compact in-flow mobile waiting bar positioned away from Back button, video & controls
+  assert.ok(updateCss.includes('.update-toast[data-mode="waiting"]') && updateCss.includes('position: static;'));
+  assert.ok(updateCss.includes('bottom: auto;'));
+
+  // 5. Shell bumped to development-69, media cache v1 preserved
+  assert.ok(swSrc.includes("const SW_VERSION = 'development-69';") && buildSrc.includes('development-69'));
+  assert.ok(swSrc.includes("const mediaCacheName = mediaPrefix + 'v1';"));
+});
+
+
+test('Phase 02.8.3.5.3 closure: confirmedVersion isolation, cancel resets confirmation, in-flow mobile waiting bar, SW 68', async () => {
+  const [appUpdateSrc, updateCss, swSrc, buildSrc] = await Promise.all([
+    readFile('app-update.js', 'utf8'),
+    readFile('update-toast.css', 'utf8'),
+    readFile('sw.js', 'utf8'),
+    readFile('build.mjs', 'utf8')
+  ]);
+
+  // 1. Scoped confirmedVersion invalidated on cancel and when a different worker arrives
+  assert.ok(appUpdateSrc.includes('function isExpectedVersionConfirmed()'));
+  assert.ok(appUpdateSrc.includes('confirmedVersion = \'\';\n    deferredReloadPending = false;'));
+  assert.ok(appUpdateSrc.includes("if (confirmedVersion && ver && ver !== confirmedVersion)"));
+
+  // 2. Mobile waiting notification is compact in-flow (never overlaps Back button, video, or controls)
+  assert.ok(appUpdateSrc.includes('function placeToastForMode(el, mode)'));
+  assert.ok(appUpdateSrc.includes("mainEl.parentNode.insertBefore(el, mainEl);"));
+  assert.ok(updateCss.includes('position: static;') && updateCss.includes('margin: 8px 16px 4px;'));
+
+  // 3. Shell bumped to development-69, media cache v1 preserved
+  assert.ok(swSrc.includes("const SW_VERSION = 'development-69';") && buildSrc.includes('development-69'));
+  assert.ok(swSrc.includes("const mediaCacheName = mediaPrefix + 'v1';"));
+});
+
+
+test('Phase 02.8.3.5.4 closure: getOfflineMediaBusyReason startup guard, measured desktop player clearance, SW 69', async () => {
+  const { getOfflineMediaBusyReason, startOfflineMediaDownload } = await import('./offline-media.js');
+  const [appUpdateSrc, updateCss, swSrc, buildSrc] = await Promise.all([
+    readFile('app-update.js', 'utf8'),
+    readFile('update-toast.css', 'utf8'),
+    readFile('sw.js', 'utf8'),
+    readFile('build.mjs', 'utf8')
+  ]);
+
+  // 1. Idle initially
+  assert.equal(getOfflineMediaBusyReason(), '');
+
+  // 2. Startup race: startOfflineMediaDownload() marks busy synchronously (even before first transfer / while status is still needsDownload),
+  //    and reliably clears on early return / failure (no browser caches in Node)
+  const dlPromise = startOfflineMediaDownload();
+  assert.equal(typeof dlPromise.then, 'function');
+  await dlPromise;
+  assert.equal(getOfflineMediaBusyReason(), '', 'Busy guard must clear reliably after early return/failure');
+
+  // 3. Desktop waiting toast uses measured player geometry with 14px clearance
+  assert.ok(appUpdateSrc.includes('function syncDesktopToastPlayerClearance(el)'));
+  assert.ok(appUpdateSrc.includes('Math.ceil(window.innerHeight - rect.top) + 14'));
+  assert.ok(updateCss.includes('bottom: calc(136px + env(safe-area-inset-bottom, 0px));'));
+
+  // 4. Shell bumped to development-69, media cache v1 preserved
+  assert.ok(swSrc.includes("const SW_VERSION = 'development-69';") && buildSrc.includes('development-69'));
   assert.ok(swSrc.includes("const mediaCacheName = mediaPrefix + 'v1';"));
 });
