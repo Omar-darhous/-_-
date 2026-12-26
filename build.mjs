@@ -50,7 +50,7 @@ const appIconFiles = [
   'icon-ramadan-16.png', 'icon-ramadan-32.png', 'icon-ramadan-48.png', 'icon-ramadan-180.png', 'icon-ramadan-192.png', 'icon-ramadan-512.png',
   'icon-ramadan-maskable-192.png', 'icon-ramadan-maskable-512.png'
 ];
-const shellFiles = ['index.html', 'design-system.css', 'style.css', 'nav.css', 'hero.css', 'memorial.css', 'media-cards.css', 'player.css', 'recitations.css', 'ramadan-video.css', 'offline-center.css', 'feature-cards.css', 'verse-section.css', 'footer.css', 'update-toast.css', 'home-verses.js', 'hero-fallbacks.js', 'app-icons.js', 'app-update.js', 'manifest-builder.js', 'app.js', 'audio-player.js', 'recitation-progress.js', 'recitation-share.js', 'ramadan-video.js', 'ramadan-share.js', 'data.js', 'icon.svg', 'icons.js', 'prayer.js', 'extra-azkar.js', 'offline-media.js', 'season.js', 'season-overrides.js', 'nav.js', QURAN_DATASET_FILE, 'quran-uthmani-tanzil-v1.1-marks.LICENSE.txt', 'install.js', 'sw.js', 'icon-180.png', 'icon-192.png', 'icon-512.png', ...appIconFiles, 'hero-classic.webp', 'hero-classic-mobile.webp', 'hero-ramadan.webp', 'hero-ramadan-mobile.webp', 'hero-last-ten-nights.webp', 'hero-last-ten-nights-mobile.webp', 'hero-eid-al-fitr.webp', 'hero-eid-al-fitr-mobile.webp', 'recitations-card.webp', 'ramadan-card.webp', 'ramadan-video-poster.webp'];
+const shellFiles = ['index.html', 'design-system.css', 'style.css', 'nav.css', 'hero.css', 'memorial.css', 'media-cards.css', 'player.css', 'recitations.css', 'ramadan-video.css', 'offline-center.css', 'feature-cards.css', 'verse-section.css', 'footer.css', 'quran-index.css', 'quran-reader.css', 'update-toast.css', 'home-verses.js', 'hero-fallbacks.js', 'app-icons.js', 'app-update.js', 'quran-index.js', 'quran-reader.js', 'quran-bookmarks.js', 'quran-reciters.js', 'quran-listening.js', 'quran-timing.js', 'manifest-builder.js', 'app.js', 'audio-player.js', 'recitation-progress.js', 'recitation-share.js', 'ramadan-video.js', 'ramadan-share.js', 'data.js', 'icon.svg', 'icons.js', 'prayer.js', 'extra-azkar.js', 'offline-media.js', 'season.js', 'season-overrides.js', 'nav.js', QURAN_DATASET_FILE, 'quran-uthmani-tanzil-v1.1-marks.LICENSE.txt', 'install.js', 'sw.js', 'icon-180.png', 'icon-192.png', 'icon-512.png', ...appIconFiles, 'hero-classic.webp', 'hero-classic-mobile.webp', 'hero-ramadan.webp', 'hero-ramadan-mobile.webp', 'hero-last-ten-nights.webp', 'hero-last-ten-nights-mobile.webp', 'hero-eid-al-fitr.webp', 'hero-eid-al-fitr-mobile.webp', 'recitations-card.webp', 'ramadan-card.webp', 'ramadan-video-poster.webp'];
 const files = [...mediaFiles, ...shellFiles];
 const version = createHash('sha256');
 for (const file of files) {
@@ -62,6 +62,6 @@ await rm('dist/manifest.webmanifest', { force: true });
 await copyFile('manifest.webmanifest', 'dist/manifest-fallback.webmanifest');
 version.update('manifest-fallback.webmanifest').update(await readFile('manifest.webmanifest'));
 const worker = await readFile('sw.js', 'utf8');
-if (!worker.includes('development-69')) throw new Error('Expected development-69 placeholder in sw.js');
-await writeFile('dist/sw.js', worker.replace('development-69', version.digest('hex')));
+if (!worker.includes('development-94')) throw new Error('Expected development-94 placeholder in sw.js');
+await writeFile('dist/sw.js', worker.replace('development-94', version.digest('hex')));
 console.log('Built dist/ successfully');

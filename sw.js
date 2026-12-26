@@ -1,6 +1,6 @@
 const scope = self.registration.scope;
 const shellPrefix = 'sadaqah-shell-' + scope + '-';
-const SW_VERSION = 'development-69';
+const SW_VERSION = 'development-94';
 const shell = shellPrefix + SW_VERSION;
 const mediaPrefix = 'sadaqah-media-' + scope + '-';
 const mediaCacheName = mediaPrefix + 'v1';
@@ -36,11 +36,19 @@ const assets = [
   'feature-cards.css',
   'verse-section.css',
   'footer.css',
+  'quran-index.css',
+  'quran-reader.css',
   'update-toast.css',
   'home-verses.js',
   'hero-fallbacks.js',
   'app-icons.js',
   'app-update.js',
+  'quran-index.js',
+  'quran-reader.js',
+  'quran-bookmarks.js',
+  'quran-reciters.js',
+  'quran-listening.js',
+  'quran-timing.js',
   'manifest-builder.js',
   'install.js',
   'manifest-fallback.webmanifest',

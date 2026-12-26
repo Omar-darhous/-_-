@@ -442,15 +442,24 @@ export function initAudioPlayer({ onStateChange, onEnded, onProgress } = {}) {
     renderTimeOnly();
   }
 
+  function hasPendingInitialResume() {
+    return pendingSeekToken === sourceToken && pendingSeekTime > 0;
+  }
+
+  function emitProgress(reason, { currentTime = audio.currentTime, duration = store.duration, completed = false } = {}) {
+    if (!store.source) return;
+    if (hasPendingInitialResume()) return;
+    if (!completed && (!Number.isFinite(currentTime) || audio.ended || store.state === 'ended')) return;
+    onProgress?.({ source: store.source, currentTime, duration, completed, reason });
+  }
+
   function playTrack(source, title, reciter, { initialTime = 0, forceRestart = false } = {}) {
     if (!source) return;
     const isSame = store.source === source;
     const safeInitial = !forceRestart && Number.isFinite(initialTime) && initialTime > 0 ? initialTime : 0;
     if (!isSame) {
-      // Flush outgoing source progress before switching (never overwrite ended completion!)
-      if (store.source && Number.isFinite(audio.currentTime) && !audio.ended && store.state !== 'ended') {
-        onProgress?.({ source: store.source, currentTime: audio.currentTime, duration: store.duration, completed: false, reason: 'switch' });
-      }
+      // Flush outgoing source progress before switching (never overwrite ended completion or pending resume seek!)
+      emitProgress('switch');
       sourceToken += 1;
       pendingSeekTime = safeInitial;
       pendingSeekToken = safeInitial > 0 ? sourceToken : -1;
@@ -556,9 +565,7 @@ export function initAudioPlayer({ onStateChange, onEnded, onProgress } = {}) {
   }
 
   function stop() {
-    if (store.source && Number.isFinite(audio.currentTime) && !audio.ended) {
-      onProgress?.({ source: store.source, currentTime: audio.currentTime, duration: store.duration, completed: false, reason: 'stop' });
-    }
+    emitProgress('stop');
     sourceToken += 1;
     pendingSeekTime = 0;
     pendingSeekToken = -1;
@@ -608,13 +615,13 @@ export function initAudioPlayer({ onStateChange, onEnded, onProgress } = {}) {
     const now = Date.now();
     if (!audio.paused && !audio.ended && now - lastSavedTimeMs >= 3000) {
       lastSavedTimeMs = now;
-      onProgress?.({ source: store.source, currentTime: audio.currentTime, duration: store.duration, completed: false, reason: 'tick' });
+      emitProgress('tick');
     }
   }));
   audio.addEventListener('seeked', bindToken(() => {
     store.currentTime = audio.currentTime;
     renderTimeOnly();
-    onProgress?.({ source: store.source, currentTime: audio.currentTime, duration: store.duration, completed: false, reason: 'seek' });
+    emitProgress('seek');
   }));
   audio.addEventListener('progress', bindToken(() => {
     store.buffered = getBufferedPercent(audio);
@@ -647,14 +654,14 @@ export function initAudioPlayer({ onStateChange, onEnded, onProgress } = {}) {
       store.state = 'paused';
       renderUI();
       emit();
-      onProgress?.({ source: store.source, currentTime: audio.currentTime, duration: store.duration, completed: false, reason: 'pause' });
+      emitProgress('pause');
     }
   }));
   audio.addEventListener('ended', bindToken(() => {
     store.state = 'ended';
     renderUI();
     emit();
-    onProgress?.({ source: store.source, currentTime: audio.duration || audio.currentTime, duration: store.duration, completed: true, reason: 'ended' });
+    emitProgress('ended', { currentTime: audio.duration || audio.currentTime, completed: true });
     onEnded?.({ source: store.source, title: store.title, reciter: store.reciter, kind: store.kind });
   }));
   audio.addEventListener('error', bindToken(() => {
@@ -792,14 +799,10 @@ export function initAudioPlayer({ onStateChange, onEnded, onProgress } = {}) {
   });
 
   window.addEventListener('pagehide', () => {
-    if (store.source && Number.isFinite(audio.currentTime) && !audio.ended) {
-      onProgress?.({ source: store.source, currentTime: audio.currentTime, duration: store.duration, completed: false, reason: 'pagehide' });
-    }
+    emitProgress('pagehide');
   });
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden && store.source && Number.isFinite(audio.currentTime) && !audio.ended) {
-      onProgress?.({ source: store.source, currentTime: audio.currentTime, duration: store.duration, completed: false, reason: 'hidden' });
-    }
+    if (document.hidden) emitProgress('hidden');
   });
 
   return {

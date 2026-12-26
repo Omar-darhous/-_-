@@ -537,3 +537,32 @@ dialog {
     transition: none !important;
   }
 }
+
+/* Shared icon-only close button alignment (dialogs, sheets, player) */
+#close-share-dialog,
+#qr-ayah-close,
+#qr-reciter-close,
+#mobile-sheet-close,
+#stop-audio.ap-close-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  line-height: 0;
+  flex-shrink: 0;
+}
+
+#close-share-dialog svg,
+#qr-ayah-close svg,
+#qr-reciter-close svg,
+#mobile-sheet-close svg,
+#stop-audio.ap-close-btn svg {
+  display: block;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+}

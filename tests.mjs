@@ -1365,9 +1365,9 @@ test('Phase 02.7.2: Offline Media Center summary calculation, edge cases, and re
     readFile('sw.js', 'utf8')
   ]);
   assert.ok(indexSrc.includes('offline-center.css'));
-  assert.ok(buildSrc.includes('offline-center.css') && buildSrc.includes('development-69'));
+  assert.ok(buildSrc.includes('offline-center.css') && buildSrc.includes('development-94'));
   assert.ok(serverSrc.includes('offline-center.css'));
-  assert.ok(swSrc.includes('offline-center.css') && swSrc.includes('development-69'));
+  assert.ok(swSrc.includes('offline-center.css') && swSrc.includes('development-94'));
   assert.ok(swSrc.includes("const mediaCacheName = mediaPrefix + 'v1';"));
   assert.ok(appSrc.includes("container.dataset.ocMounted === 'true'"));
   assert.ok(!appSrc.includes('remove-all-offline-media'));
@@ -1510,8 +1510,8 @@ test('Phase 02.7.2.2 closure: explicit manual verification button, busy/success/
   const smallMobileBlock = cssSrc.slice(cssSrc.indexOf('@media (max-width: 350px)'));
   assert.ok(smallMobileBlock.includes('.oc-btn-primary {\n    min-height: 48px;'));
 
-  // Shell bumped to development-69 while media cache remains v1
-  assert.ok(buildSrc.includes('development-69') && swSrc.includes('development-69'));
+  // Shell bumped to development-94 while media cache remains v1
+  assert.ok(buildSrc.includes('development-94') && swSrc.includes('development-94'));
   assert.ok(swSrc.includes("const mediaCacheName = mediaPrefix + 'v1';"));
 });
 
@@ -1611,8 +1611,8 @@ test('Phase 02.7.2.4 closure: behavioral storage-recovery error clearing and suc
   assert.equal(shouldClear(successNotice, partialSummary), true);
   assert.equal(shouldClear(missingNotice, readySummary), true);
 
-  // Shell bumped to development-69 while media cache stays v1
-  assert.ok(buildSrc.includes('development-69') && swSrc.includes('development-69'));
+  // Shell bumped to development-94 while media cache stays v1
+  assert.ok(buildSrc.includes('development-94') && swSrc.includes('development-94'));
   assert.ok(swSrc.includes("const mediaCacheName = mediaPrefix + 'v1';"));
 });
 
@@ -1650,7 +1650,7 @@ test('Phase 02.7.3.1.1 closure: shared remove dialog always resets copy/context 
   // Bulk download disables removal buttons with Arabic hint
   assert.ok(appSrc.includes("const bulkBusy = summary.status === 'downloading' || summary.status === 'verifying';"));
   assert.ok(appSrc.includes('انتظر اكتمال التحميل قبل الإزالة.'));
-  assert.ok(buildSrc.includes('development-69') && swSrc.includes('development-69'));
+  assert.ok(buildSrc.includes('development-94') && swSrc.includes('development-94'));
   assert.ok(swSrc.includes("const mediaCacheName = mediaPrefix + 'v1';"));
 });
 
@@ -1685,9 +1685,9 @@ test('Phase 02.8.1: premium homepage feature cards, dedicated SVG icons, hover s
   assert.ok(cssSrc.includes('@media (prefers-reduced-motion: reduce)'));
 
   assert.ok(indexSrc.includes('feature-cards.css'));
-  assert.ok(buildSrc.includes('feature-cards.css') && buildSrc.includes('development-69'));
+  assert.ok(buildSrc.includes('feature-cards.css') && buildSrc.includes('development-94'));
   assert.ok(serverSrc.includes('feature-cards.css'));
-  assert.ok(swSrc.includes('feature-cards.css') && swSrc.includes('development-69'));
+  assert.ok(swSrc.includes('feature-cards.css') && swSrc.includes('development-94'));
   assert.ok(swSrc.includes("const mediaCacheName = mediaPrefix + 'v1';"));
 });
 
@@ -1707,7 +1707,7 @@ test('Phase 02.8.1.1 polish: valid spans inside button, 32px/27px icons, #7E6110
   assert.ok(cssSrc.includes('width: 27px;') && cssSrc.includes('height: 27px;'));
   assert.ok(cssSrc.includes('outline: 3px solid #7E6110;'));
   assert.ok(iconsSrc.includes('featureTasbih:') && (iconsSrc.match(/<circle /g) || []).length >= 11);
-  assert.ok(buildSrc.includes('development-69') && swSrc.includes('development-69'));
+  assert.ok(buildSrc.includes('development-94') && swSrc.includes('development-94'));
 });
 
 test('Phase 02.8.2: premium Quran verse section, exact preserved verse, separated Azkar icon, SW 56', async () => {
@@ -1730,12 +1730,12 @@ test('Phase 02.8.2: premium Quran verse section, exact preserved verse, separate
   // Separated sun (upper-left cx=7.6 cy=7.6) and crescent (lower-right) in featureAzkar
   assert.ok(iconsSrc.includes('featureAzkar:') && iconsSrc.includes('cx="7.6" cy="7.6"'));
 
-  // Registered in index, build, server, sw; shell bumped to development-69; media cache v1 preserved
+  // Registered in index, build, server, sw; shell bumped to development-94; media cache v1 preserved
   assert.ok(cssSrc.includes('.verse-section') && cssSrc.includes('line-height: 2.15;'));
   assert.ok(indexSrc.includes('verse-section.css'));
-  assert.ok(buildSrc.includes('verse-section.css') && buildSrc.includes('development-69'));
+  assert.ok(buildSrc.includes('verse-section.css') && buildSrc.includes('development-94'));
   assert.ok(serverSrc.includes('verse-section.css'));
-  assert.ok(swSrc.includes('verse-section.css') && swSrc.includes('development-69'));
+  assert.ok(swSrc.includes('verse-section.css') && swSrc.includes('development-94'));
   assert.ok(swSrc.includes("const mediaCacheName = mediaPrefix + 'v1';"));
 });
 
@@ -1788,9 +1788,9 @@ test('Phase 02.8.2.1: 40 curated verse references verified against Tanzil datase
     readFile('server.mjs', 'utf8'),
     readFile('sw.js', 'utf8')
   ]);
-  assert.ok(buildSrc.includes('home-verses.js') && buildSrc.includes('development-69'));
+  assert.ok(buildSrc.includes('home-verses.js') && buildSrc.includes('development-94'));
   assert.ok(serverSrc.includes('home-verses.js'));
-  assert.ok(swSrc.includes('home-verses.js') && swSrc.includes('development-69'));
+  assert.ok(swSrc.includes('home-verses.js') && swSrc.includes('development-94'));
 });
 
 test('Phase 02.8.2.2 closure: setItem-throws dedupe, exact canonical text for all 40 verses, loading placeholder, online recovery', async () => {
@@ -1825,7 +1825,7 @@ test('Phase 02.8.2.2 closure: setItem-throws dedupe, exact canonical text for al
   assert.ok(appSrc.includes('جارٍ تحميل الآية الكريمة…'));
   assert.ok(appSrc.includes('let homeVerseResolved = false;'));
   assert.ok(appSrc.includes("if (page === 'home' && !homeVerseResolved) applyHomeVerseToDom(getCurrentHomeVerse(), { resolved: true });"));
-  assert.ok(buildSrc.includes('development-69') && swSrc.includes('development-69'));
+  assert.ok(buildSrc.includes('development-94') && swSrc.includes('development-94'));
 });
 
 test('Phase 02.8.3: premium shared footer, preserved IDs/attribution, .verse-ref[hidden], SW 59', async () => {
@@ -1845,9 +1845,9 @@ test('Phase 02.8.3: premium shared footer, preserved IDs/attribution, .verse-ref
   assert.ok(htmlSrc.includes('اللهم اجعل لهم من كل حرفٍ يُقرأ نورًا'));
   assert.ok(htmlSrc.includes('https://tanzil.net') && htmlSrc.includes('CC BY 3.0'));
   assert.ok(htmlSrc.includes('footer.css') && footerCss.includes('footer.site-footer'));
-  assert.ok(buildSrc.includes('footer.css') && buildSrc.includes('development-69'));
+  assert.ok(buildSrc.includes('footer.css') && buildSrc.includes('development-94'));
   assert.ok(serverSrc.includes('footer.css'));
-  assert.ok(swSrc.includes('footer.css') && swSrc.includes('development-69'));
+  assert.ok(swSrc.includes('footer.css') && swSrc.includes('development-94'));
   assert.ok(swSrc.includes("const mediaCacheName = mediaPrefix + 'v1';"));
 });
 
@@ -1867,7 +1867,7 @@ test('Phase 02.8.3.1: compact footer without links row, #install-app[hidden], SV
   assert.ok(footerCss.includes('#install-app[hidden]'));
   assert.ok(footerCss.includes('body:has(#player:not([hidden])) footer.site-footer'));
   assert.equal(footerCss.includes('body.has-active-player'), false);
-  assert.ok(buildSrc.includes('development-69') && swSrc.includes('development-69'));
+  assert.ok(buildSrc.includes('development-94') && swSrc.includes('development-94'));
 });
 
 test('Phase 02.8.3.3: seasonal Hero variants, 4 new WebPs, canonical verses (14:41, 2:183, 97:3, 10:58), SW 61', async () => {
@@ -1912,7 +1912,7 @@ test('Phase 02.8.3.3: seasonal Hero variants, 4 new WebPs, canonical verses (14:
     assert.ok(swSrc.includes(asset), `${asset} missing in sw.js`);
   }
 
-  assert.ok(buildSrc.includes('development-69') && swSrc.includes('development-69'));
+  assert.ok(buildSrc.includes('development-94') && swSrc.includes('development-94'));
   assert.ok(swSrc.includes("const mediaCacheName = mediaPrefix + 'v1';"));
 });
 
@@ -1965,7 +1965,7 @@ test('Phase 02.8.3.3.1 closure: exact seasonal fallback verses, hidden semantic 
   assert.ok(appSrc.includes('SEASONAL_HERO_FALLBACKS') && appSrc.includes('heroFallbackFor('));
   assert.ok(appSrc.includes('heroVerseResolved'));
   assert.ok(buildSrc.includes('hero-fallbacks.js') && serverSrc.includes('hero-fallbacks.js') && swSrc.includes('hero-fallbacks.js'));
-  assert.ok(buildSrc.includes('development-69') && swSrc.includes('development-69'));
+  assert.ok(buildSrc.includes('development-94') && swSrc.includes('development-94'));
   assert.ok(swSrc.includes("const mediaCacheName = mediaPrefix + 'v1';"));
 });
 
@@ -2028,7 +2028,7 @@ test('Phase 02.8.3.4: seasonal PWA icons, exact PNG dimensions, separate maskabl
   assert.ok(indexSrc.includes('apple-touch-icon') && indexSrc.includes('icon-classic-180.png?v=2'));
   assert.ok(indexSrc.includes('./manifest.webmanifest'));
   assert.ok(buildSrc.includes('app-icons.js') && serverSrc.includes('app-icons.js') && swSrc.includes('app-icons.js'));
-  assert.ok(buildSrc.includes('development-69') && swSrc.includes('development-69'));
+  assert.ok(buildSrc.includes('development-94') && swSrc.includes('development-94'));
   assert.ok(swSrc.includes("const mediaCacheName = mediaPrefix + 'v1';"));
 });
 
@@ -2114,12 +2114,12 @@ test('Phase 02.8.3.4.1: dynamic seasonal manifest endpoint, all 5 season dates, 
   vercelHandler({ method: 'POST', url: '/manifest.webmanifest' }, postRes);
   assert.equal(postRes.statusCode, 405);
 
-  // 4. Vercel rewrite, SW network-first manifest fallback, shell bumped to development-69, media cache v1 preserved
+  // 4. Vercel rewrite, SW network-first manifest fallback, shell bumped to development-94, media cache v1 preserved
   const vercel = JSON.parse(vercelRaw);
   assert.ok(vercel.rewrites.some(r => r.source === '/manifest.webmanifest' && r.destination === '/api/manifest'));
   assert.ok(swSrc.includes('canonicalUrl === manifestUrl') && swSrc.includes("cache: 'no-cache'"));
   assert.ok(buildSrc.includes('manifest-builder.js') && serverSrc.includes('manifest-builder.js') && swSrc.includes('manifest-builder.js'));
-  assert.ok(buildSrc.includes('development-69') && swSrc.includes('development-69'));
+  assert.ok(buildSrc.includes('development-94') && swSrc.includes('development-94'));
   assert.ok(swSrc.includes("const mediaCacheName = mediaPrefix + 'v1';"));
 });
 
@@ -2164,8 +2164,8 @@ test('Phase 02.8.3.5: non-shadowing manifest fallback, smart SW update flow, no 
   assert.equal(installSrc.includes('location.reload()'), false, 'install.js must not unconditionally reload on controllerchange');
   assert.ok(updateCss.includes('prefers-reduced-motion') && updateCss.includes('min-height: 44px'));
 
-  // 4. Shell bumped to development-69, media cache v1 preserved
-  assert.ok(buildSrc.includes('development-69') && swSrc.includes('development-69'));
+  // 4. Shell bumped to development-94, media cache v1 preserved
+  assert.ok(buildSrc.includes('development-94') && swSrc.includes('development-94'));
   assert.ok(swSrc.includes("const mediaCacheName = mediaPrefix + 'v1';"));
 });
 
@@ -2186,11 +2186,11 @@ test('Phase 02.8.3.5.1 closure: dev/dist manifest-fallback 200, SW GET_VERSION, 
   assert.ok(appUpdateSrc.includes("if (!el.hidden && el.dataset.mode === 'waiting' && lastWaitingReason === reason) return;"));
 
   // 2. Genuine SW build version tracking via GET_VERSION message
-  assert.ok(swSrc.includes("const SW_VERSION = 'development-69';"));
+  assert.ok(swSrc.includes("const SW_VERSION = 'development-94';"));
   assert.ok(swSrc.includes("event.data?.type === 'GET_VERSION'"));
   assert.ok(appUpdateSrc.includes('function queryWorkerVersion(worker)'));
   assert.ok(appUpdateSrc.includes('waitingVersion') && appUpdateSrc.includes('expectedVersion'));
-  assert.ok(buildSrc.includes('development-69'));
+  assert.ok(buildSrc.includes('development-94'));
 
   // 3. Dev server (repo root) AND dist server both return 200 application/manifest+json for /manifest-fallback.webmanifest
   const devSrv = createAppServer(process.cwd());
@@ -2237,8 +2237,8 @@ test('Phase 02.8.3.5.2 final closure: activationConfirmed gate, strict version m
   assert.ok(updateCss.includes('.update-toast[data-mode="waiting"]') && updateCss.includes('position: static;'));
   assert.ok(updateCss.includes('bottom: auto;'));
 
-  // 5. Shell bumped to development-69, media cache v1 preserved
-  assert.ok(swSrc.includes("const SW_VERSION = 'development-69';") && buildSrc.includes('development-69'));
+  // 5. Shell bumped to development-94, media cache v1 preserved
+  assert.ok(swSrc.includes("const SW_VERSION = 'development-94';") && buildSrc.includes('development-94'));
   assert.ok(swSrc.includes("const mediaCacheName = mediaPrefix + 'v1';"));
 });
 
@@ -2261,8 +2261,8 @@ test('Phase 02.8.3.5.3 closure: confirmedVersion isolation, cancel resets confir
   assert.ok(appUpdateSrc.includes("mainEl.parentNode.insertBefore(el, mainEl);"));
   assert.ok(updateCss.includes('position: static;') && updateCss.includes('margin: 8px 16px 4px;'));
 
-  // 3. Shell bumped to development-69, media cache v1 preserved
-  assert.ok(swSrc.includes("const SW_VERSION = 'development-69';") && buildSrc.includes('development-69'));
+  // 3. Shell bumped to development-94, media cache v1 preserved
+  assert.ok(swSrc.includes("const SW_VERSION = 'development-94';") && buildSrc.includes('development-94'));
   assert.ok(swSrc.includes("const mediaCacheName = mediaPrefix + 'v1';"));
 });
 
@@ -2291,7 +2291,1340 @@ test('Phase 02.8.3.5.4 closure: getOfflineMediaBusyReason startup guard, measure
   assert.ok(appUpdateSrc.includes('Math.ceil(window.innerHeight - rect.top) + 14'));
   assert.ok(updateCss.includes('bottom: calc(136px + env(safe-area-inset-bottom, 0px));'));
 
-  // 4. Shell bumped to development-69, media cache v1 preserved
-  assert.ok(swSrc.includes("const SW_VERSION = 'development-69';") && buildSrc.includes('development-69'));
+  // 4. Shell bumped to development-94, media cache v1 preserved
+  assert.ok(swSrc.includes("const SW_VERSION = 'development-94';") && buildSrc.includes('development-94'));
   assert.ok(swSrc.includes("const mediaCacheName = mediaPrefix + 'v1';"));
+});
+
+
+test('Phase 03.2: Quran index metadata (114/30/604), unified search, page jump validation, bookmark, SW 70', async () => {
+  const { buildQuranIndexMeta, validateSavedBookmark, validatePageJumpInput, searchQuranIndex } = await import('./quran-index.js');
+  const quranData = JSON.parse(await readFile(QURAN_DATASET_FILE, 'utf8'));
+  const [appSrc, indexSrc, buildSrc, serverSrc, swSrc] = await Promise.all([
+    readFile('app.js', 'utf8'),
+    readFile('index.html', 'utf8'),
+    readFile('build.mjs', 'utf8'),
+    readFile('server.mjs', 'utf8'),
+    readFile('sw.js', 'utf8')
+  ]);
+
+  // 1. Exact counts & completeness
+  const meta = buildQuranIndexMeta(quranData);
+  assert.equal(meta.counts.surahs, 114);
+  assert.equal(meta.counts.juzs, 30);
+  assert.equal(meta.counts.pages, 604);
+  assert.equal(meta.surahs[0].startPage, 1);
+  assert.equal(meta.surahs[111].startPage, 604); // Al-Ikhlas
+  assert.equal(meta.surahs[112].startPage, 604); // Al-Falaq
+  assert.equal(meta.surahs[113].startPage, 604); // An-Nas
+
+  // Every Juz 1..30 and Page 1..604 sequentially valid
+  for (let i = 0; i < 30; i++) assert.equal(meta.juzs[i].juz, i + 1);
+  for (let i = 0; i < 604; i++) assert.equal(meta.pages[i].page, i + 1);
+  assert.equal(meta.juzs[1].startSurah, 2); // Juz 2 starts in Al-Baqarah
+
+  // 2. Unified search normalization (Arabic, سورة prefix, Arabic/Western digits, جزء, صفحة, invalid)
+  assert.equal(searchQuranIndex('البقرة', meta).surahs[0].number, 2);
+  assert.equal(searchQuranIndex('سورة البقرة', meta).surahs[0].number, 2);
+  assert.equal(searchQuranIndex('2', meta).surahs[0].number, 2);
+  assert.equal(searchQuranIndex('٢', meta).surahs[0].number, 2);
+  assert.equal(searchQuranIndex('جزء ٢', meta).juzMatch.juz, 2);
+  assert.equal(searchQuranIndex('صفحة ٤٢', meta).pageMatch.page, 42);
+  assert.equal(searchQuranIndex('جزء ٣١', meta).juzMatch, null);
+  assert.equal(searchQuranIndex('صفحة ٦٠٥', meta).pageMatch, null);
+
+  // 3. Page jump validation
+  assert.deepEqual(validatePageJumpInput('1'), { ok: true, page: 1 });
+  assert.deepEqual(validatePageJumpInput('٦٠٤'), { ok: true, page: 604 });
+  assert.equal(validatePageJumpInput('0').ok, false);
+  assert.equal(validatePageJumpInput('٦٠٥').ok, false);
+  assert.equal(validatePageJumpInput('abc').ok, false);
+
+  // 4. Bookmark validation & legacy preservation
+  const validBm = validateSavedBookmark({ surah: 2, ayah: 255, name: 'البقرة' }, quranData);
+  assert.equal(validBm.surah, 2);
+  assert.equal(validBm.ayah, 255);
+  assert.equal(validBm.page, 42);
+  assert.equal(validBm.juz, 3);
+  assert.equal(validateSavedBookmark({ surah: 999, ayah: 1 }, quranData), null);
+
+  // 5. Shared-page target=1 scroll fix & asset registration
+  assert.ok(appSrc.includes('const scrollAyah = target >= 1 ? target : (sections.length > 1 ? 1 : 0);'));
+  assert.ok(indexSrc.includes('quran-index.css'));
+  assert.ok(buildSrc.includes('quran-index.css') && buildSrc.includes('quran-index.js') && buildSrc.includes('development-94'));
+  assert.ok(serverSrc.includes('quran-index.css') && serverSrc.includes('quran-index.js'));
+  assert.ok(swSrc.includes('quran-index.css') && swSrc.includes('quran-index.js') && swSrc.includes('development-94'));
+  assert.ok(swSrc.includes("const mediaCacheName = mediaPrefix + 'v1';"));
+});
+
+
+test('Phase 03.2.1 closure: search ranking (114 exact #1), normalization, hardened bookmark, a11y tabs, SW 71', async () => {
+  const { buildQuranIndexMeta, validateSavedBookmark, searchQuranIndex } = await import('./quran-index.js');
+  const quranData = JSON.parse(await readFile(QURAN_DATASET_FILE, 'utf8'));
+  const [appSrc, cssSrc, swSrc, buildSrc] = await Promise.all([
+    readFile('app.js', 'utf8'),
+    readFile('quran-index.css', 'utf8'),
+    readFile('sw.js', 'utf8'),
+    readFile('build.mjs', 'utf8')
+  ]);
+
+  const meta = buildQuranIndexMeta(quranData);
+
+  // 1. All 114 surahs rank #1 for exact normalized name search
+  for (const s of meta.surahs) {
+    const res = searchQuranIndex(s.name, meta);
+    assert.ok(res.surahs.length >= 1 && res.surahs[0].number === s.number, `Expected ${s.name} (#${s.number}) to rank #1, got #${res.surahs[0]?.number}`);
+    const prefixed = searchQuranIndex('سورة ' + s.name, meta);
+    assert.ok(prefixed.surahs.length >= 1 && prefixed.surahs[0].number === s.number, `Expected سورة ${s.name} to rank #1`);
+  }
+
+  // Confirmed tricky cases: ق, ص, الحج
+  assert.equal(searchQuranIndex('ق', meta).surahs[0].number, 50);
+  assert.equal(searchQuranIndex('ص', meta).surahs[0].number, 38);
+  assert.equal(searchQuranIndex('الحج', meta).surahs[0].number, 22);
+  assert.equal(searchQuranIndex('سورة ق', meta).surahs[0].number, 50);
+  assert.equal(searchQuranIndex('سورة ص', meta).surahs[0].number, 38);
+  assert.equal(searchQuranIndex('سورة الحج', meta).surahs[0].number, 22);
+
+  // Search-only normalization variants & explicit سورة ٢ / سورة 2
+  assert.equal(searchQuranIndex('البقره', meta).surahs[0].number, 2);
+  assert.equal(searchQuranIndex('الفاتحه', meta).surahs[0].number, 1);
+  assert.equal(searchQuranIndex('سوره البقره', meta).surahs[0].number, 2);
+  assert.equal(searchQuranIndex('ال عمران', meta).surahs[0].number, 3);
+  assert.equal(searchQuranIndex('الاخلاص', meta).surahs[0].number, 112);
+  assert.equal(searchQuranIndex('سورة ٢', meta).surahs[0].number, 2);
+  assert.equal(searchQuranIndex('سورة 2', meta).surahs[0].number, 2);
+
+  // 2. Hardened validateSavedBookmark rejects booleans, arrays, objects, non-integers
+  for (const bad of [
+    null, true, false, [], { surah: true, ayah: 1 }, { surah: 2, ayah: false },
+    { surah: [2], ayah: 1 }, { surah: {}, ayah: 1 }, { surah: '2.5', ayah: 1 },
+    { surah: '', ayah: 1 }, { surah: 2, ayah: 9999 }
+  ]) {
+    assert.equal(validateSavedBookmark(bad, quranData), null, `Must reject ${JSON.stringify(bad)}`);
+  }
+  // Preserves valid numeric & numeric string values
+  assert.equal(validateSavedBookmark({ surah: 2, ayah: 255 }, quranData).page, 42);
+  assert.equal(validateSavedBookmark({ surah: '2', ayah: '255' }, quranData).page, 42);
+
+  // 3. Accessibility & mobile polish
+  assert.ok(appSrc.includes('aria-controls="qi-panel"') && appSrc.includes('نتائج البحث'));
+  assert.ok(appSrc.includes("ev.key === 'Home'") && appSrc.includes("ev.key === 'End'"));
+  assert.ok(appSrc.includes('restoreRangeFocus'));
+  assert.ok(appSrc.includes('ابحث عن سورة أو جزء أو صفحة…'));
+  assert.ok(cssSrc.includes('@media (max-width: 375px)'));
+
+  // 4. Shell bumped to development-94, media cache v1 preserved
+  assert.ok(swSrc.includes("const SW_VERSION = 'development-94';") && buildSrc.includes('development-94'));
+  assert.ok(swSrc.includes("const mediaCacheName = mediaPrefix + 'v1';"));
+});
+
+test('Phase 03.2.2 closure: partial surah search counts, all 114 exact names, and #qi-panel ARIA search context', async () => {
+  const { buildQuranIndexMeta, searchQuranIndex } = await import('./quran-index.js');
+  const quranData = JSON.parse(await readFile(QURAN_DATASET_FILE, 'utf8'));
+  const meta = buildQuranIndexMeta(quranData);
+  const appSrc = await readFile('app.js', 'utf8');
+  const swSrc = await readFile('sw.js', 'utf8');
+  const buildSrc = await readFile('build.mjs', 'utf8');
+
+  // Partial single-letter searches must not match all 114 via shared "سورة" prefix
+  assert.equal(searchQuranIndex('س', meta).surahs.length, 13);
+  assert.equal(searchQuranIndex('ر', meta).surahs.length, 41);
+  assert.equal(searchQuranIndex('و', meta).surahs.length, 18);
+  assert.equal(searchQuranIndex('ه', meta).surahs.length, 21);
+
+  // All 114 exact surah names (bare and prefixed) rank #1
+  for (const s of meta.surahs) {
+    const bare = searchQuranIndex(s.name, meta);
+    assert.equal(bare.surahs[0]?.number, s.number, `Expected bare ${s.name} to rank #1`);
+    const prefixed = searchQuranIndex('سورة ' + s.name, meta);
+    assert.equal(prefixed.surahs[0]?.number, s.number, `Expected سورة ${s.name} to rank #1`);
+  }
+
+  // Numeric, juz and page searches preserved
+  assert.equal(searchQuranIndex('2', meta).surahs[0].number, 2);
+  assert.equal(searchQuranIndex('جزء ٢', meta).juzMatch.juz, 2);
+  assert.equal(searchQuranIndex('صفحة ٤٢', meta).pageMatch.page, 42);
+
+  // #qi-panel ARIA label switches to نتائج البحث during search and restores aria-labelledby on clear
+  assert.ok(appSrc.includes("panel.removeAttribute('aria-labelledby');"));
+  assert.ok(appSrc.includes("panel.setAttribute('aria-label', 'نتائج البحث');"));
+  assert.ok(appSrc.includes("panel.removeAttribute('aria-label');"));
+  assert.ok(appSrc.includes("panel.setAttribute('aria-labelledby', `qi-tab-${quranIndexTab}`);"));
+
+  // SW shell bumped to development-94
+  assert.ok(swSrc.includes("const SW_VERSION = 'development-94';") && buildSrc.includes('development-94'));
+});
+
+test('Phase 03.2.3 closure: syncTabSelection resolves #qi-panel locally and standalone سورة/سوره returns standard schema', async () => {
+  const { buildQuranIndexMeta, searchQuranIndex } = await import('./quran-index.js');
+  const quranData = JSON.parse(await readFile(QURAN_DATASET_FILE, 'utf8'));
+  const meta = buildQuranIndexMeta(quranData);
+  const appSrc = await readFile('app.js', 'utf8');
+  const swSrc = await readFile('sw.js', 'utf8');
+  const buildSrc = await readFile('build.mjs', 'utf8');
+
+  // 1. Standalone "سورة" / "سوره" returns standard search result schema with all 114 surahs
+  for (const q of ['سورة', 'سوره', '  سورة  ']) {
+    const res = searchQuranIndex(q, meta);
+    assert.equal(res.mode, 'text');
+    assert.equal(res.surahs.length, 114);
+    assert.equal(res.juzMatch, null);
+    assert.equal(res.pageMatch, null);
+    assert.equal(res.invalidHint, '');
+    assert.equal('kind' in res, false);
+    assert.equal('items' in res, false);
+  }
+
+  // 2. syncTabSelection resolves #qi-panel inside its own scope before drawPanel
+  const fnMatch = appSrc.match(/const syncTabSelection = isSearching => \{[\s\S]*?\n  \};/);
+  assert.ok(fnMatch, 'syncTabSelection block must exist');
+  assert.ok(fnMatch[0].includes("const panel = $('#qi-panel');"), 'syncTabSelection must resolve #qi-panel locally');
+
+  // 3. SW shell bumped to development-94
+  assert.ok(swSrc.includes("const SW_VERSION = 'development-94';") && buildSrc.includes('development-94'));
+});
+test('Phase 03.3: distraction-free Quran reader UI, mobile 2:282 justification fix, collapsible family recitation, SW 74', async () => {
+  const [appSrc, readerCss, indexSrc, buildSrc, serverSrc, swSrc] = await Promise.all([
+    readFile('app.js', 'utf8'),
+    readFile('quran-reader.css', 'utf8'),
+    readFile('index.html', 'utf8'),
+    readFile('build.mjs', 'utf8'),
+    readFile('server.mjs', 'utf8'),
+    readFile('sw.js', 'utf8')
+  ]);
+
+  // 1. Asset registration & SW shell bump
+  assert.ok(indexSrc.includes('href="quran-reader.css"'));
+  assert.ok(buildSrc.includes("'quran-reader.css'") && serverSrc.includes("'quran-reader.css'") && swSrc.includes("'quran-reader.css'"));
+  assert.ok(swSrc.includes("const SW_VERSION = 'development-94';") && buildSrc.includes('development-94'));
+  assert.ok(swSrc.includes("const mediaCacheName = mediaPrefix + 'v1';"));
+
+  // 2. Scoped reader structure & preserved features
+  assert.ok(appSrc.includes('class="qr-wrap"') && appSrc.includes('class="qr-sheet reader"'));
+  assert.ok(appSrc.includes('id="qr-settings-btn"') && appSrc.includes('id="qr-settings-panel"') && appSrc.includes('id="font"'));
+  assert.ok(appSrc.includes('id="save-page"') && appSrc.includes('id="qr-bookmark-status"'));
+  assert.ok(appSrc.includes('class="qr-family-collapse"') && appSrc.includes('تلاوة جدي'));
+  assert.ok(appSrc.includes('splitBismillahDisplay(a.text, chapter.number, a.numberInSurah)'));
+  assert.ok(appSrc.includes('is-target'));
+
+  // 3. Mobile justification fix & stationary hover
+  assert.ok(readerCss.includes('@media (max-width: 640px)') && readerCss.includes('text-align: right;'));
+  assert.ok(readerCss.includes('transform: none !important;'));
+});
+
+test('Phase 03.3.1 closure: adaptive long-ayah scroll, tail-bound ayah numbers, soft target highlight, no duplicate toast, visible bookmarking, SW 75', async () => {
+  const [appSrc, readerCss, swSrc, buildSrc] = await Promise.all([
+    readFile('app.js', 'utf8'),
+    readFile('quran-reader.css', 'utf8'),
+    readFile('sw.js', 'utf8'),
+    readFile('build.mjs', 'utf8')
+  ]);
+
+  // 1. Adaptive long-ayah positioning & font 22..48
+  assert.ok(appSrc.includes('rect.height > available * 0.72'));
+  assert.ok(appSrc.includes('window.scrollTo({ top: Math.max(0, window.scrollY + rect.top - topBound)'));
+  assert.ok(appSrc.includes('min="22" max="48"'));
+
+  // 2. Orphaned ayah number prevention & soft target highlight without per-line border/shadow
+  assert.ok(appSrc.includes('class="qr-ayah-tail"') && readerCss.includes('.qr-ayah-tail {') && readerCss.includes('display: inline-block;'));
+  const targetBlock = readerCss.match(/\.qr-ayah\.is-target \{[\s\S]*?\}/);
+  assert.ok(targetBlock && !targetBlock[0].includes('box-shadow') && !targetBlock[0].includes('border'));
+
+  // 3. Visible-ayah bookmarking without duplicate toast
+  const saveStart = appSrc.indexOf("$('#save-page').onclick = () => {");
+  const saveEnd = appSrc.indexOf("document.querySelectorAll('[data-listen]')", saveStart);
+  const saveBlock = appSrc.slice(saveStart, saveEnd);
+  assert.ok(saveBlock.includes('getReaderBounds()') && saveBlock.includes('data-surah') === false || appSrc.includes('data-surah="${chapter.number}" data-ayah="${a.numberInSurah}"'));
+  assert.ok(!saveBlock.includes('toast('), 'Duplicate toast must be removed from bookmark handler');
+
+  // 4. SW shell bumped to development-94
+  assert.ok(swSrc.includes("const SW_VERSION = 'development-94';") && buildSrc.includes('development-94'));
+});
+test('Phase 03.3.2 closure: behavioral reader bounds, meaningful visible-ayah picking, full tail binding, floating bookmark & SW 76', async () => {
+  const { splitAyahTail, computeReaderBounds, pickFirstVisibleAyah } = await import('./quran-reader.js');
+  const quranData = JSON.parse(await readFile(QURAN_DATASET_FILE, 'utf8'));
+  const [appSrc, readerCss, swSrc, buildSrc, serverSrc] = await Promise.all([
+    readFile('app.js', 'utf8'),
+    readFile('quran-reader.css', 'utf8'),
+    readFile('sw.js', 'utf8'),
+    readFile('build.mjs', 'utf8'),
+    readFile('server.mjs', 'utf8')
+  ]);
+
+  // 1. splitAyahTail covers ALL 6,236 ayahs (including single-word ayahs & long-diacritic words) without modifying text
+  let singleWordCount = 0;
+  for (const s of quranData) {
+    for (const a of s.ayahs) {
+      const { head, tail } = splitAyahTail(a.text);
+      assert.ok(tail.length > 0, `Tail must be non-empty for ${s.number}:${a.numberInSurah}`);
+      const reconstructed = head ? `${head} ${tail}` : tail;
+      assert.equal(reconstructed, a.text.replace(/\s+$/, ''), `Canonical text must be preserved at ${s.number}:${a.numberInSurah}`);
+      if (!head) singleWordCount++;
+    }
+  }
+  assert.ok(singleWordCount > 0, 'Dataset includes single-word ayahs and all are bound');
+
+  // 2. computeReaderBounds accounts for sticky header, active #player, and #mobile-bottom-nav
+  const desktopWithPlayer = computeReaderBounds({
+    viewportHeight: 900,
+    headerRect: { bottom: 70, height: 70 },
+    playerRect: { top: 820, height: 80 },
+    bottomNavRect: null
+  });
+  assert.equal(desktopWithPlayer.topBound, 82);
+  assert.equal(desktopWithPlayer.bottomBound, 820);
+  assert.equal(desktopWithPlayer.floatBottom, 92);
+
+  const mobileWithNavAndPlayer = computeReaderBounds({
+    viewportHeight: 844,
+    headerRect: { bottom: 61, height: 61 },
+    playerRect: { top: 700, height: 84 },
+    bottomNavRect: { top: 784, height: 60 }
+  });
+  assert.equal(mobileWithNavAndPlayer.bottomBound, 700);
+  assert.equal(mobileWithNavAndPlayer.floatBottom, 156);
+
+  // 3. pickFirstVisibleAyah skips barely-peeking 2px sliver and picks first meaningfully visible ayah (even across shared-page surahs)
+  const picked = pickFirstVisibleAyah([
+    { surah: 112, ayah: 4, top: 40, bottom: 76, height: 36 }, // only 4px below topBound=72 -> skip
+    { surah: 113, ayah: 1, top: 80, bottom: 130, height: 50 }, // 50px visible -> pick
+    { surah: 113, ayah: 2, top: 135, bottom: 185, height: 50 }
+  ], 72, 780);
+  assert.deepEqual(picked, { surah: 113, ayah: 1 });
+
+  // 4. Wiring & registration checks
+  assert.ok(appSrc.includes("isVisibleRect($('#player'))") && appSrc.includes("isVisibleRect($('#mobile-bottom-nav'))"));
+  assert.ok(!appSrc.includes('#player-shell'), 'Obsolete #player-shell reference must be removed');
+  assert.ok(appSrc.includes('id="qr-header-save"') || (await readFile('index.html', 'utf8')).includes('id="qr-header-save"'));
+  assert.ok(readerCss.includes('.qr-header-save') && !appSrc.includes('qr-floating-save'));
+  assert.ok(buildSrc.includes("'quran-reader.js'") && serverSrc.includes("'quran-reader.js'") && swSrc.includes("'quran-reader.js'"));
+  assert.ok(swSrc.includes("const SW_VERSION = 'development-94';") && buildSrc.includes('development-94'));
+});
+test('Phase 03.3.3 closure: sticky header bookmark action replaces floating overlay and restores on route leave, SW 77', async () => {
+  const [appSrc, readerCss, indexSrc, swSrc, buildSrc] = await Promise.all([
+    readFile('app.js', 'utf8'),
+    readFile('quran-reader.css', 'utf8'),
+    readFile('index.html', 'utf8'),
+    readFile('sw.js', 'utf8'),
+    readFile('build.mjs', 'utf8')
+  ]);
+  assert.ok(indexSrc.includes('id="qr-header-save"') && indexSrc.includes('class="header-actions"'));
+  assert.ok(!appSrc.includes('qr-floating-save') && !readerCss.includes('.qr-floating-save'));
+  assert.ok(readerCss.includes('min-width: 44px;') && readerCss.includes('min-height: 44px;'));
+  assert.ok(appSrc.includes("document.body.classList.add('qr-reader-active')"));
+  assert.ok(appSrc.includes("document.body.classList.remove('qr-reader-active')"));
+  assert.ok(appSrc.includes('headerSaveBtn.hidden = true;'));
+  assert.ok(swSrc.includes("const SW_VERSION = 'development-94';") && buildSrc.includes('development-94'));
+});
+test('Phase 03.4: multi-bookmarks migration, duplicate prevention, removal, exact Tanzil copy/share & SW 78', async () => {
+  const {
+    QURAN_BOOKMARKS_KEY,
+    LEGACY_BOOKMARK_KEY,
+    loadQuranBookmarks,
+    hasQuranBookmark,
+    addQuranBookmark,
+    removeQuranBookmark,
+    toggleQuranBookmark,
+    buildAyahShareUrl,
+    getExactAyahCopyData
+  } = await import('./quran-bookmarks.js');
+  const quranData = JSON.parse(await readFile(QURAN_DATASET_FILE, 'utf8'));
+  const [appSrc, indexSrc, buildSrc, serverSrc, swSrc] = await Promise.all([
+    readFile('app.js', 'utf8'),
+    readFile('index.html', 'utf8'),
+    readFile('build.mjs', 'utf8'),
+    readFile('server.mjs', 'utf8'),
+    readFile('sw.js', 'utf8')
+  ]);
+
+  // Mock localStorage
+  const store = new Map();
+  const mockStorage = {
+    getItem: k => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, String(v))
+  };
+
+  // 1. Legacy bookmark migration without deleting legacy key
+  const legacyVal = JSON.stringify({ surah: 2, ayah: 255, name: 'البقرة' });
+  store.set(LEGACY_BOOKMARK_KEY, legacyVal);
+  const loaded1 = loadQuranBookmarks(quranData, mockStorage);
+  assert.equal(loaded1.migrated, true);
+  assert.equal(loaded1.items.length, 1);
+  assert.equal(loaded1.items[0].id, '2:255');
+  assert.equal(store.get(LEGACY_BOOKMARK_KEY), legacyVal, 'Legacy bookmark must remain untouched for resume reading');
+
+  // 2. Duplicate prevention & multiple bookmarks persistence
+  const dup = addQuranBookmark(loaded1.items, 2, 255, quranData, mockStorage);
+  assert.equal(dup.added, false);
+  assert.equal(dup.items.length, 1);
+
+  const added2 = addQuranBookmark(dup.items, 112, 1, quranData, mockStorage);
+  assert.equal(added2.ok, true);
+  assert.equal(added2.added, true);
+  assert.equal(added2.items.length, 2);
+  assert.equal(hasQuranBookmark(added2.items, 112, 1), true);
+
+  // Reload from storage
+  const reloaded = loadQuranBookmarks(quranData, mockStorage);
+  assert.equal(reloaded.migrated, false);
+  assert.equal(reloaded.items.length, 2);
+
+  // 3. Removal & toggle
+  const rem = removeQuranBookmark(reloaded.items, 2, 255, mockStorage);
+  assert.equal(rem.ok, true);
+  assert.equal(rem.removed, true);
+  assert.equal(rem.items.length, 1);
+  assert.equal(hasQuranBookmark(rem.items, 2, 255), false);
+
+  const tog = toggleQuranBookmark(rem.items, 9, 1, quranData, mockStorage);
+  assert.equal(tog.ok, true);
+  assert.equal(tog.bookmarked, true);
+  assert.equal(tog.items.length, 2);
+
+  // 4. Storage quota failure handled gracefully
+  const failingStorage = {
+    getItem: () => null,
+    setItem: () => { throw new Error('QuotaExceededError'); }
+  };
+  const failAdd = addQuranBookmark([], 1, 1, quranData, failingStorage);
+  assert.equal(failAdd.ok, false);
+  assert.ok(failAdd.error.length > 0);
+  assert.equal(failAdd.items.length, 0);
+
+  // 5. Exact Tanzil copy & sharing (1:1 keeps Bismillah, 2:1 strips Bismillah prefix, 27:30 preserves inner Bismillah)
+  const copy1 = getExactAyahCopyData(quranData, 1, 1);
+  const copy2 = getExactAyahCopyData(quranData, 2, 1);
+  const copy27 = getExactAyahCopyData(quranData, 27, 30);
+  assert.equal(copy1.ayahText, quranData[0].ayahs[0].text);
+  assert.ok(!copy2.ayahText.includes('بِسْمِ') && copy2.ayahText.includes('م'));
+  assert.equal(copy27.ayahText, quranData[26].ayahs[29].text);
+  assert.equal(buildAyahShareUrl(2, 282), 'https://sadaqahjariyah-sigma.vercel.app/#quran/2/282');
+  assert.ok(copy1.copyText.includes('الفاتحة') && copy1.copyText.includes('١'));
+  assert.ok(copy1.whatsappUrl.startsWith('https://wa.me/?text='));
+  assert.ok(decodeURIComponent(copy1.whatsappUrl).includes('https://sadaqahjariyah-sigma.vercel.app/#quran/1/1'));
+
+  // 6. Wiring & SW shell 78
+  assert.ok(indexSrc.includes('id="qr-ayah-sheet"') && indexSrc.includes('id="qi-remove-bm-dialog"'));
+  assert.ok(appSrc.includes('openAyahSheet') && appSrc.includes('data-bm-remove'));
+  assert.ok(buildSrc.includes("'quran-bookmarks.js'") && serverSrc.includes("'quran-bookmarks.js'") && swSrc.includes("'quran-bookmarks.js'"));
+  assert.ok(swSrc.includes("const SW_VERSION = 'development-94';") && buildSrc.includes('development-94'));
+});
+test('Phase 03.4.1 closure: one-time migration, empty list persistence, corrupted storage protection, async race guard & balanced grid, SW 79', async () => {
+  const {
+    QURAN_BOOKMARKS_KEY,
+    LEGACY_BOOKMARK_KEY,
+    loadQuranBookmarks,
+    removeQuranBookmark
+  } = await import('./quran-bookmarks.js');
+  const quranData = JSON.parse(await readFile(QURAN_DATASET_FILE, 'utf8'));
+  const [appSrc, indexSrc, indexCss, readerCss, swSrc, buildSrc] = await Promise.all([
+    readFile('app.js', 'utf8'),
+    readFile('index.html', 'utf8'),
+    readFile('quran-index.css', 'utf8'),
+    readFile('quran-reader.css', 'utf8'),
+    readFile('sw.js', 'utf8'),
+    readFile('build.mjs', 'utf8')
+  ]);
+
+  const store = new Map();
+  const mockStorage = {
+    getItem: k => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, String(v))
+  };
+
+  // 1. Migrate -> delete -> reload remains deleted (never re-imports legacy bookmark!)
+  store.set(LEGACY_BOOKMARK_KEY, JSON.stringify({ surah: 2, ayah: 255, name: 'البقرة' }));
+  const initLoad = loadQuranBookmarks(quranData, mockStorage);
+  assert.equal(initLoad.items.length, 1);
+  assert.equal(initLoad.migrated, true);
+
+  const afterDel = removeQuranBookmark(initLoad.items, 2, 255, mockStorage);
+  assert.equal(afterDel.items.length, 0);
+  assert.equal(store.get(QURAN_BOOKMARKS_KEY), '[]');
+
+  const reloadedAfterDel = loadQuranBookmarks(quranData, mockStorage);
+  assert.equal(reloadedAfterDel.items.length, 0, 'Deleted bookmark must NOT re-import from legacy key');
+  assert.equal(reloadedAfterDel.migrated, false);
+
+  // 2. Changing resume position never modifies bookmarks collection
+  store.set(LEGACY_BOOKMARK_KEY, JSON.stringify({ surah: 18, ayah: 10, name: 'الكهف' }));
+  const afterResumeChange = loadQuranBookmarks(quranData, mockStorage);
+  assert.equal(afterResumeChange.items.length, 0);
+
+  // 3. Empty initialization persists '[]' when no legacy bookmark exists
+  const emptyStore = new Map();
+  const emptyStorage = {
+    getItem: k => (emptyStore.has(k) ? emptyStore.get(k) : null),
+    setItem: (k, v) => emptyStore.set(k, String(v))
+  };
+  const emptyInit = loadQuranBookmarks(quranData, emptyStorage);
+  assert.equal(emptyInit.items.length, 0);
+  assert.equal(emptyStore.get(QURAN_BOOKMARKS_KEY), '[]');
+
+  // 4. Corrupted storage protection (never overwrites corrupted string)
+  const corruptVal = '{not-valid-json';
+  const corruptStore = new Map([[QURAN_BOOKMARKS_KEY, corruptVal]]);
+  const corruptStorage = {
+    getItem: k => (corruptStore.has(k) ? corruptStore.get(k) : null),
+    setItem: (k, v) => corruptStore.set(k, String(v))
+  };
+  const corruptLoad = loadQuranBookmarks(quranData, corruptStorage);
+  assert.ok(corruptLoad.error.length > 0);
+  assert.equal(corruptStore.get(QURAN_BOOKMARKS_KEY), corruptVal);
+
+  // 5. Async race guard, focus trap, scroll lock, balanced action grid, bottom clearance
+  assert.ok(appSrc.includes('isSheetStillActive(token, info)'));
+  assert.ok(appSrc.includes("ev.key === 'Tab'") && appSrc.includes("document.body.classList.add('qr-sheet-open')"));
+  assert.ok(readerCss.includes('body.qr-sheet-open {\n  overflow: hidden;\n}'));
+  assert.ok(indexCss.includes('padding-bottom: 24px;'));
+  const actionsMatch = indexSrc.match(/<div class="qr-sheet-actions">[\s\S]*?<\/div>/);
+  assert.ok(actionsMatch && actionsMatch[0].indexOf('qr-act-link') < actionsMatch[0].indexOf('qr-act-whatsapp'));
+  assert.ok(swSrc.includes("const SW_VERSION = 'development-94';") && buildSrc.includes('development-94'));
+});
+test('Phase 03.4.2 closure: corrupted/unreadable storage blocks mutations, preserves data, and recovers cleanly, SW 80', async () => {
+  const {
+    QURAN_BOOKMARKS_KEY,
+    loadQuranBookmarks,
+    addQuranBookmark,
+    removeQuranBookmark,
+    toggleQuranBookmark
+  } = await import('./quran-bookmarks.js');
+  const quranData = JSON.parse(await readFile(QURAN_DATASET_FILE, 'utf8'));
+  const [appSrc, swSrc, buildSrc] = await Promise.all([
+    readFile('app.js', 'utf8'),
+    readFile('sw.js', 'utf8'),
+    readFile('build.mjs', 'utf8')
+  ]);
+
+  // 1. Corrupted JSON -> add/remove/toggle blocked, corrupted string untouched
+  const corruptRaw = '{corrupted-bookmarks';
+  let writeCalls = 0;
+  const corruptStorage = {
+    getItem: k => (k === QURAN_BOOKMARKS_KEY ? corruptRaw : null),
+    setItem: () => { writeCalls++; }
+  };
+  const addBlocked = addQuranBookmark([], 1, 1, quranData, corruptStorage);
+  const remBlocked = removeQuranBookmark([], 1, 1, quranData, corruptStorage);
+  const togBlocked = toggleQuranBookmark([], 1, 1, quranData, corruptStorage);
+  assert.equal(addBlocked.ok, false);
+  assert.equal(addBlocked.blocked, true);
+  assert.equal(remBlocked.ok, false);
+  assert.equal(remBlocked.blocked, true);
+  assert.equal(togBlocked.ok, false);
+  assert.equal(togBlocked.blocked, true);
+  assert.equal(writeCalls, 0, 'Must never overwrite corrupted storage');
+
+  // 2. Temporary read failure -> mutation blocked; recovery -> existing bookmarks preserved
+  let shouldThrow = true;
+  const backing = new Map([
+    [QURAN_BOOKMARKS_KEY, JSON.stringify([{ id: '2:255', surah: 2, ayah: 255, savedAt: 1000 }])]
+  ]);
+  const flakyStorage = {
+    getItem: k => {
+      if (shouldThrow) throw new Error('IOError');
+      return backing.has(k) ? backing.get(k) : null;
+    },
+    setItem: (k, v) => {
+      if (shouldThrow) throw new Error('IOError');
+      backing.set(k, String(v));
+    }
+  };
+
+  const whileBroken = toggleQuranBookmark([], 112, 1, quranData, flakyStorage);
+  assert.equal(whileBroken.ok, false);
+  assert.equal(whileBroken.blocked, true);
+
+  // Storage recovers -> reloading or mutating preserves existing 2:255
+  shouldThrow = false;
+  const afterRecovery = toggleQuranBookmark([], 112, 1, quranData, flakyStorage);
+  assert.equal(afterRecovery.ok, true);
+  assert.equal(afterRecovery.bookmarked, true);
+  assert.equal(afterRecovery.items.length, 2);
+  assert.ok(afterRecovery.items.some(b => b.id === '2:255'), 'Existing bookmark must be preserved on recovery');
+  assert.ok(afterRecovery.items.some(b => b.id === '112:1'));
+
+  const reloaded = loadQuranBookmarks(quranData, flakyStorage);
+  assert.equal(reloaded.error, '');
+  assert.equal(reloaded.items.length, 2);
+
+  // 3. Reader & index preserve error state and expose retry controls
+  assert.ok(appSrc.includes('quranBookmarksError = bmState.error;'));
+  assert.ok(appSrc.includes('id="qr-act-bm-retry"') && appSrc.includes('id="qi-bm-retry"'));
+  assert.ok(swSrc.includes("const SW_VERSION = 'development-94';") && buildSrc.includes('development-94'));
+});
+test('Phase 03.4.3 closure: explicit add intent after recovery preserves 2:255, repeated failed retries, stale 4-arg removal & SW 81', async () => {
+  const {
+    QURAN_BOOKMARKS_KEY,
+    LEGACY_BOOKMARK_KEY,
+    loadQuranBookmarks,
+    addQuranBookmark,
+    removeQuranBookmark,
+    hasQuranBookmark
+  } = await import('./quran-bookmarks.js');
+  const quranData = JSON.parse(await readFile(QURAN_DATASET_FILE, 'utf8'));
+  const [appSrc, swSrc, buildSrc] = await Promise.all([
+    readFile('app.js', 'utf8'),
+    readFile('sw.js', 'utf8'),
+    readFile('build.mjs', 'utf8')
+  ]);
+
+  // 1. Existing 2:255 -> read failure -> repeated failed retries -> recovery -> explicit add intent must NOT delete 2:255
+  let failReads = true;
+  const backing = new Map([
+    [QURAN_BOOKMARKS_KEY, JSON.stringify([{ id: '2:255', surah: 2, ayah: 255, savedAt: 1000 }])],
+    [LEGACY_BOOKMARK_KEY, JSON.stringify({ surah: 1, ayah: 1, name: 'الفاتحة' })]
+  ]);
+  const flakyStorage = {
+    getItem: k => {
+      if (failReads) throw new Error('IOError');
+      return backing.has(k) ? backing.get(k) : null;
+    },
+    setItem: (k, v) => {
+      if (failReads) throw new Error('IOError');
+      backing.set(k, String(v));
+    }
+  };
+
+  const retry1 = loadQuranBookmarks(quranData, flakyStorage);
+  const retry2 = loadQuranBookmarks(quranData, flakyStorage);
+  assert.ok(retry1.error.length > 0 && retry2.error.length > 0);
+
+  failReads = false;
+  const addIntent = addQuranBookmark([], 2, 255, quranData, flakyStorage);
+  assert.equal(addIntent.ok, true);
+  assert.equal(hasQuranBookmark(addIntent.items, 2, 255), true, 'Explicit add intent must NEVER delete existing 2:255');
+
+  // 2. Legacy 4-arg removeQuranBookmark(items, s, a, storage) with stale array preserves other persisted entries
+  backing.set(QURAN_BOOKMARKS_KEY, JSON.stringify([
+    { id: '2:255', surah: 2, ayah: 255, savedAt: 1000 },
+    { id: '112:1', surah: 112, ayah: 1, savedAt: 2000 }
+  ]));
+  const staleList = [{ id: '2:255', surah: 2, ayah: 255, savedAt: 1000 }];
+  const remLegacy = removeQuranBookmark(staleList, 2, 255, flakyStorage);
+  assert.equal(remLegacy.ok, true);
+  assert.equal(remLegacy.items.length, 1);
+  assert.equal(remLegacy.items[0].id, '112:1', 'Other persisted bookmarks must be preserved');
+
+  // 3. Independent legacy resume remains intact
+  assert.equal(JSON.parse(backing.get(LEGACY_BOOKMARK_KEY)).surah, 1);
+
+  // 4. Reader disables bookmark button when unknown, uses explicit add/remove intent, keeps retry on repeated failures
+  assert.ok(appSrc.includes('actBookmarkBtn.disabled = unknown;'));
+  assert.ok(appSrc.includes('addQuranBookmark(quranBookmarks') && appSrc.includes('removeQuranBookmark(quranBookmarks'));
+  assert.ok(appSrc.includes('showBookmarkRetryFeedback(recovered.error)'));
+  assert.ok(swSrc.includes("const SW_VERSION = 'development-94';") && buildSrc.includes('development-94'));
+});
+test('Phase 03.4.3.1 closure: bookmark error/retry region is independent from copy/share feedback, SW 82', async () => {
+  const [appSrc, indexSrc, readerCss, swSrc, buildSrc] = await Promise.all([
+    readFile('app.js', 'utf8'),
+    readFile('index.html', 'utf8'),
+    readFile('quran-reader.css', 'utf8'),
+    readFile('sw.js', 'utf8'),
+    readFile('build.mjs', 'utf8')
+  ]);
+  assert.ok(indexSrc.includes('id="qr-ayah-bm-error" role="alert"'));
+  assert.ok(indexSrc.includes('id="qr-ayah-feedback" role="status"'));
+  assert.ok(readerCss.includes('.qr-sheet-bm-error'));
+  assert.ok(appSrc.includes("const bmErrorEl = $('#qr-ayah-bm-error');"));
+  const retryFn = appSrc.match(/const showBookmarkRetryFeedback = msg => \{[\s\S]*?\n  \};/);
+  assert.ok(retryFn && retryFn[0].includes('bmErrorEl.innerHTML') && !retryFn[0].includes('sheetFeedback.innerHTML'));
+  assert.ok(swSrc.includes("const SW_VERSION = 'development-94';") && buildSrc.includes('development-94'));
+});
+test('Phase 03.5.2: 18-reciter registry, Egyptian-first, Minshawi default, partial recordings, favorites & SW 83', async () => {
+  const {
+    QURAN_RECITERS,
+    DEFAULT_RECITER_ID,
+    DEFAULT_RECORDING_ID,
+    getReciterById,
+    getRecordingForReciter,
+    isSurahAvailableInRecording,
+    buildSurahAudioUrl,
+    loadReciterPreference,
+    saveReciterPreference,
+    loadFavoriteReciters,
+    toggleFavoriteReciter,
+    filterReciters
+  } = await import('./quran-reciters.js');
+  const [appSrc, indexSrc, buildSrc, serverSrc, swSrc] = await Promise.all([
+    readFile('app.js', 'utf8'),
+    readFile('index.html', 'utf8'),
+    readFile('build.mjs', 'utf8'),
+    readFile('server.mjs', 'utf8'),
+    readFile('sw.js', 'utf8')
+  ]);
+
+  // 1. Registry completeness, Egyptian-first, default Minshawi Murattal
+  assert.equal(QURAN_RECITERS.length, 18);
+  assert.equal(DEFAULT_RECITER_ID, 'minshawi');
+  assert.equal(DEFAULT_RECORDING_ID, '112');
+  assert.equal(QURAN_RECITERS[0].id, 'minshawi');
+  assert.equal(QURAN_RECITERS.filter(r => r.egyptian).length, 8);
+  assert.ok(QURAN_RECITERS.slice(0, 8).every(r => r.egyptian), 'Egyptian readers must appear first');
+
+  const minshawi = getReciterById('minshawi');
+  assert.deepEqual(minshawi.recordings.map(r => r.label), ['مرتل', 'مجود', 'معلم', 'تسجيل ١٩٦٧']);
+  assert.equal(buildSurahAudioUrl(getRecordingForReciter(minshawi, '112'), 1), 'https://cdn.mp3quran.net/audio/muhammad-minshawi/r1/001.mp3');
+
+  // 2. Partial surah availability (Refaat 31 surahs, Muaiqly Muallim 38 surahs)
+  const refaat = getReciterById('refaat');
+  const refaatRec = getRecordingForReciter(refaat, '241');
+  assert.equal(isSurahAvailableInRecording(refaatRec, 1), true);
+  assert.equal(isSurahAvailableInRecording(refaatRec, 2), false);
+  assert.equal(buildSurahAudioUrl(refaatRec, 2), '');
+  assert.equal(buildSurahAudioUrl(refaatRec, 18), 'https://cdn.mp3quran.net/audio/muhammad-refaat/r1/018.mp3');
+
+  // 3. Preference & favorites persistence + search/filter
+  const store = new Map();
+  const mockStorage = {
+    getItem: k => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, String(v))
+  };
+  assert.deepEqual(loadReciterPreference(mockStorage), { reciterId: 'minshawi', recordingId: '112' });
+  assert.equal(saveReciterPreference('husary', '332', mockStorage), true);
+  assert.deepEqual(loadReciterPreference(mockStorage), { reciterId: 'husary', recordingId: '332' });
+
+  const fav1 = toggleFavoriteReciter([], 'refaat', mockStorage);
+  assert.equal(fav1.ok, true);
+  assert.deepEqual(loadFavoriteReciters(mockStorage), ['refaat']);
+  assert.equal(filterReciters(QURAN_RECITERS, { tab: 'favorites', favorites: fav1.items }).length, 1);
+  assert.equal(filterReciters(QURAN_RECITERS, { tab: 'all', query: 'الحصري' })[0].id, 'husary');
+
+  // 4. Wiring & registration
+  assert.ok(indexSrc.includes('id="qr-reciter-sheet"') && appSrc.includes('id="qr-reciter-btn"'));
+  assert.ok(buildSrc.includes("'quran-reciters.js'") && serverSrc.includes("'quran-reciters.js'") && swSrc.includes("'quran-reciters.js'"));
+  assert.ok(swSrc.includes("const SW_VERSION = 'development-94';") && buildSrc.includes('development-94'));
+});
+test('Phase 03.5.2.1 closure: in-memory reciter playback, protected favorites, unverified timing metadata, 44px pills & SW 84', async () => {
+  const {
+    QURAN_RECITERS,
+    RECITER_FAVORITES_KEY,
+    loadFavoriteRecitersState,
+    toggleFavoriteReciter
+  } = await import('./quran-reciters.js');
+  const [appSrc, readerCss, swSrc, buildSrc] = await Promise.all([
+    readFile('app.js', 'utf8'),
+    readFile('quran-reader.css', 'utf8'),
+    readFile('sw.js', 'utf8'),
+    readFile('build.mjs', 'utf8')
+  ]);
+
+  // 1. All 30 recordings exist and never mark unverified cross-provider timing as verified
+  const allRecordings = QURAN_RECITERS.flatMap(r => r.recordings);
+  assert.equal(allRecordings.length, 30);
+  assert.ok(allRecordings.every(rec => rec.timingVerified === false && typeof rec.timingCandidate === 'string'));
+
+  // 2. Corrupted favorites storage blocks writes & never overwrites existing data
+  const corruptRaw = '{bad-favorites';
+  let writeCount = 0;
+  const corruptStore = {
+    getItem: k => (k === RECITER_FAVORITES_KEY ? corruptRaw : null),
+    setItem: () => { writeCount++; }
+  };
+  const loadErr = loadFavoriteRecitersState(corruptStore);
+  assert.ok(loadErr.error.length > 0);
+  const blocked = toggleFavoriteReciter([], 'husary', corruptStore);
+  assert.equal(blocked.ok, false);
+  assert.equal(blocked.blocked, true);
+  assert.equal(writeCount, 0);
+
+  // 3. Stale array passed to toggleFavoriteReciter preserves persisted entries
+  const backing = new Map([[RECITER_FAVORITES_KEY, JSON.stringify(['minshawi'])]]);
+  const liveStore = {
+    getItem: k => (backing.has(k) ? backing.get(k) : null),
+    setItem: (k, v) => backing.set(k, String(v))
+  };
+  const added = toggleFavoriteReciter([], 'husary', liveStore);
+  assert.equal(added.ok, true);
+  assert.deepEqual(added.items.sort(), ['husary', 'minshawi']);
+
+  // 4. play() uses activeReciterPref in memory, focus preserved, 44px style pills, centered desktop sheet
+  assert.ok(appSrc.includes('const reciter = getReciterById(activeReciterPref.reciterId);'));
+  assert.ok(appSrc.includes('nextFocus?.focus();'));
+  assert.ok(readerCss.includes('.qr-style-pill {\n  min-height: 44px;'));
+  assert.ok(readerCss.includes('@media (min-width: 681px)') && readerCss.includes('transform: translate(-50%, -50%);'));
+  assert.ok(swSrc.includes("const SW_VERSION = 'development-94';") && buildSrc.includes('development-94'));
+});
+test('Phase 03.5.2.2 closure: explicit favorite reciter add/remove intent, recovery retry, cross-tab sync & SW 85', async () => {
+  const {
+    RECITER_FAVORITES_KEY,
+    loadFavoriteRecitersState,
+    addFavoriteReciter,
+    removeFavoriteReciter
+  } = await import('./quran-reciters.js');
+  const [appSrc, swSrc, buildSrc] = await Promise.all([
+    readFile('app.js', 'utf8'),
+    readFile('sw.js', 'utf8'),
+    readFile('build.mjs', 'utf8')
+  ]);
+
+  // 1. Stale empty heart (addFavoriteReciter) NEVER deletes already persisted favorite after recovery or concurrent tab
+  let failReads = true;
+  const backing = new Map([[RECITER_FAVORITES_KEY, JSON.stringify(['husary'])]]);
+  const flakyStore = {
+    getItem: k => {
+      if (failReads) throw new Error('IOError');
+      return backing.has(k) ? backing.get(k) : null;
+    },
+    setItem: (k, v) => {
+      if (failReads) throw new Error('IOError');
+      backing.set(k, String(v));
+    }
+  };
+
+  const err1 = loadFavoriteRecitersState(flakyStore);
+  const err2 = loadFavoriteRecitersState(flakyStore);
+  assert.ok(err1.error.length > 0 && err2.error.length > 0);
+
+  failReads = false;
+  const staleAdd = addFavoriteReciter([], 'husary', flakyStore);
+  assert.equal(staleAdd.ok, true);
+  assert.equal(staleAdd.favorited, true);
+  assert.equal(staleAdd.added, false);
+  assert.deepEqual(staleAdd.items, ['husary'], 'Stale add must NEVER delete persisted husary');
+
+  // 2. Concurrent favorites preserved on add & remove
+  const addRefaat = addFavoriteReciter([], 'refaat', flakyStore);
+  assert.equal(addRefaat.ok, true);
+  assert.deepEqual(addRefaat.items.sort(), ['husary', 'refaat']);
+
+  const remHusary = removeFavoriteReciter(['husary'], 'husary', flakyStore);
+  assert.equal(remHusary.ok, true);
+  assert.deepEqual(remHusary.items, ['refaat'], 'Unrelated persisted favorite must be preserved');
+
+  // 3. Corrupted storage protection
+  const corruptRaw = '{bad-json';
+  let writes = 0;
+  const corruptStore = {
+    getItem: k => (k === RECITER_FAVORITES_KEY ? corruptRaw : null),
+    setItem: () => { writes++; }
+  };
+  assert.equal(addFavoriteReciter([], 'minshawi', corruptStore).blocked, true);
+  assert.equal(removeFavoriteReciter(['minshawi'], 'minshawi', corruptStore).blocked, true);
+  assert.equal(writes, 0);
+
+  // 4. App wiring: unknown state disables fav buttons, shows retry, uses explicit add/remove, syncs storage event
+  assert.ok(appSrc.includes('favUnknown ? \'disabled\' : \'\'') && appSrc.includes('id="qr-reciter-fav-retry"'));
+  assert.ok(appSrc.includes('addFavoriteReciterLocked(favoriteReciters') && appSrc.includes('removeFavoriteReciterLocked(favoriteReciters'));
+  assert.ok(appSrc.includes("window.addEventListener('storage', onStorageSync);"));
+  assert.ok(swSrc.includes("const SW_VERSION = 'development-94';") && buildSrc.includes('development-94'));
+});
+test('Phase 03.5.2.3 closure: Web Locks concurrent favorites serialization, separate #qr-reciter-fav-error & refresh on open, SW 86', async () => {
+  const {
+    RECITER_FAVORITES_KEY,
+    addFavoriteReciterLocked,
+    removeFavoriteReciterLocked
+  } = await import('./quran-reciters.js');
+  const [appSrc, indexSrc, recitersSrc, swSrc, buildSrc] = await Promise.all([
+    readFile('app.js', 'utf8'),
+    readFile('index.html', 'utf8'),
+    readFile('quran-reciters.js', 'utf8'),
+    readFile('sw.js', 'utf8'),
+    readFile('build.mjs', 'utf8')
+  ]);
+
+  // 1. Simultaneous locked additions serialize and preserve both readers
+  const store = new Map();
+  const mockStorage = {
+    getItem: k => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, String(v))
+  };
+  const [r1, r2] = await Promise.all([
+    addFavoriteReciterLocked([], 'husary', mockStorage),
+    addFavoriteReciterLocked([], 'refaat', mockStorage)
+  ]);
+  assert.equal(r1.ok, true);
+  assert.equal(r2.ok, true);
+  const finalFavs = JSON.parse(store.get(RECITER_FAVORITES_KEY));
+  assert.deepEqual(finalFavs.sort(), ['husary', 'refaat']);
+
+  // Simultaneous stale add after already persisted does not delete
+  const staleAdd = await addFavoriteReciterLocked([], 'husary', mockStorage);
+  assert.equal(staleAdd.ok, true);
+  assert.deepEqual(staleAdd.items.sort(), ['husary', 'refaat']);
+
+  const rem1 = await removeFavoriteReciterLocked([], 'husary', mockStorage);
+  assert.equal(rem1.ok, true);
+  assert.deepEqual(rem1.items, ['refaat']);
+
+  // 2. Separate #qr-reciter-fav-error region + refresh on openReciterSheet + Web Locks support
+  assert.ok(indexSrc.includes('id="qr-reciter-fav-error" role="alert"'));
+  assert.ok(recitersSrc.includes('navigator.locks.request'));
+  assert.ok(appSrc.includes("const reciterFavError = $('#qr-reciter-fav-error');"));
+  const openFn = appSrc.match(/const openReciterSheet = \(triggerEl, notice = ''\) => \{[\s\S]*?\n  \};/);
+  assert.ok(openFn && openFn[0].includes('loadFavoriteRecitersState()'));
+  assert.ok(swSrc.includes("const SW_VERSION = 'development-94';") && buildSrc.includes('development-94'));
+});
+test('Phase 03.5.3: Quran listening progress, independent reciter/recording keys, resume, modes & partial bounds, SW 87', async () => {
+  const {
+    QURAN_PROGRESS_KEY,
+    makeQuranProgressKey,
+    parseQuranAudioSource,
+    loadQuranProgressMap,
+    recordQuranProgress,
+    isQuranResumable,
+    getMostRecentQuranResume,
+    loadQuranPlaybackMode,
+    saveQuranPlaybackMode,
+    getAdjacentAvailableSurah
+  } = await import('./quran-listening.js');
+  const { getReciterById, getRecordingForReciter } = await import('./quran-reciters.js');
+  const [appSrc, buildSrc, serverSrc, swSrc] = await Promise.all([
+    readFile('app.js', 'utf8'),
+    readFile('build.mjs', 'utf8'),
+    readFile('server.mjs', 'utf8'),
+    readFile('sw.js', 'utf8')
+  ]);
+
+  // 1. parseQuranAudioSource isolates Quran tracks from family recordings
+  assert.equal(parseQuranAudioSource('./grandfather-recitation.mp3'), null);
+  const parsed = parseQuranAudioSource('https://cdn.mp3quran.net/audio/muhammad-minshawi/r1/002.mp3');
+  assert.equal(parsed?.reciter.id, 'minshawi');
+  assert.equal(parsed?.recording.id, '112');
+  assert.equal(parsed?.surah, 2);
+
+  // 2. Independent progress per reciter + recording + surah
+  const store = new Map();
+  const mockStorage = {
+    getItem: k => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, String(v))
+  };
+  let map = loadQuranProgressMap(mockStorage);
+  map = recordQuranProgress(map, { reciterId: 'minshawi', recordingId: '112', surah: 1, currentTime: 18, duration: 45, completed: false }, mockStorage).map;
+  map = recordQuranProgress(map, { reciterId: 'minshawi', recordingId: '113', surah: 1, currentTime: 25, duration: 90, completed: false }, mockStorage).map;
+  map = recordQuranProgress(map, { reciterId: 'husary', recordingId: '118', surah: 1, currentTime: 3, duration: 50, completed: false }, mockStorage).map;
+
+  assert.equal(Object.keys(map).length, 3);
+  assert.equal(isQuranResumable(map[makeQuranProgressKey('minshawi', '112', 1)]), true);
+  assert.equal(isQuranResumable(map[makeQuranProgressKey('husary', '118', 1)]), false, '<5s not resumable');
+
+  // Completed track is not resumable
+  map = recordQuranProgress(map, { reciterId: 'minshawi', recordingId: '113', surah: 1, currentTime: 90, duration: 90, completed: true }, mockStorage).map;
+  assert.equal(isQuranResumable(map[makeQuranProgressKey('minshawi', '113', 1)]), false);
+  assert.equal(getMostRecentQuranResume(map)?.key, 'minshawi:112:1');
+
+  // 3. Corrupted storage & unavailable storage handled safely
+  const badStore = { getItem: () => '{bad', setItem: () => { throw new Error('Quota'); } };
+  assert.deepEqual(loadQuranProgressMap(badStore), {});
+  assert.equal(recordQuranProgress({}, { reciterId: 'minshawi', recordingId: '112', surah: 1, currentTime: 12, duration: 40, completed: false }, badStore).ok, false);
+
+  // 4. Playback mode persistence & adjacent available surah (1..114 + partial Refaat)
+  assert.equal(loadQuranPlaybackMode(mockStorage), 'normal');
+  assert.equal(saveQuranPlaybackMode('repeat', mockStorage), true);
+  assert.equal(loadQuranPlaybackMode(mockStorage), 'repeat');
+  assert.equal(saveQuranPlaybackMode('continuous', mockStorage), true);
+  assert.equal(loadQuranPlaybackMode(mockStorage), 'continuous');
+
+  const refaatRec = getRecordingForReciter(getReciterById('refaat'), '241');
+  assert.equal(getAdjacentAvailableSurah(refaatRec, 1, -1), null);
+  assert.equal(getAdjacentAvailableSurah(refaatRec, 1, +1), 10);
+  assert.equal(getAdjacentAvailableSurah(refaatRec, 100, +1), null);
+
+  // 5. Wiring & registration
+  assert.ok(appSrc.includes('id="qi-listen-resume"') && appSrc.includes('id="qr-mode-repeat"') && appSrc.includes('id="qr-mode-continuous"'));
+  assert.ok(buildSrc.includes("'quran-listening.js'") && serverSrc.includes("'quran-listening.js'") && swSrc.includes("'quran-listening.js'"));
+  assert.ok(swSrc.includes("const SW_VERSION = 'development-94';") && buildSrc.includes('development-94'));
+});
+
+
+test('Phase 03.5.3.1: cross-tab progress merge, corrupted-storage protection, rapid-switch guard, hidden strips & close icon alignment, SW 88', async () => {
+  const {
+    QURAN_PROGRESS_KEY,
+    makeQuranProgressKey,
+    loadQuranProgressState,
+    recordQuranProgress,
+    recordQuranProgressLocked
+  } = await import('./quran-listening.js');
+
+  // 1. Cross-tab merge: Tab A stale in-memory map must preserve Tab B persisted entry
+  const store = new Map();
+  const sharedStorage = {
+    getItem: k => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, String(v))
+  };
+
+  const tabAInitial = {};
+  // Tab B saves husary:118:2
+  await recordQuranProgressLocked({}, { reciterId: 'husary', recordingId: '118', surah: 2, currentTime: 44, duration: 300, completed: false }, sharedStorage);
+  // Tab A saves minshawi:112:1 using its stale tabAInitial map -> must merge, not clobber husary:118:2
+  const resA = await recordQuranProgressLocked(tabAInitial, { reciterId: 'minshawi', recordingId: '112', surah: 1, currentTime: 19, duration: 52, completed: false }, sharedStorage);
+  assert.equal(resA.ok, true);
+  assert.equal(resA.blocked, false);
+  assert.ok(resA.map[makeQuranProgressKey('husary', '118', 2)]);
+  assert.ok(resA.map[makeQuranProgressKey('minshawi', '112', 1)]);
+  const reloaded = loadQuranProgressState(sharedStorage);
+  assert.equal(reloaded.error, '');
+  assert.equal(Object.keys(reloaded.map).length, 2);
+
+  // 2. Concurrent locked writes preserve all entries
+  const [c1, c2] = await Promise.all([
+    recordQuranProgressLocked({}, { reciterId: 'minshawi', recordingId: '113', surah: 3, currentTime: 12, duration: 200, completed: false }, sharedStorage),
+    recordQuranProgressLocked({}, { reciterId: 'husary', recordingId: '119', surah: 4, currentTime: 30, duration: 250, completed: false }, sharedStorage)
+  ]);
+  assert.equal(c1.ok && c2.ok, true);
+  assert.equal(Object.keys(loadQuranProgressState(sharedStorage).map).length, 4);
+
+  // 3. Corrupted or unreadable storage blocks destructive writes without overwriting
+  const rawCorrupted = '{corrupted-json';
+  const corruptStore = new Map([[QURAN_PROGRESS_KEY, rawCorrupted]]);
+  const corruptStorage = {
+    getItem: k => (corruptStore.has(k) ? corruptStore.get(k) : null),
+    setItem: (k, v) => corruptStore.set(k, String(v))
+  };
+  const blockedRes = await recordQuranProgressLocked({}, { reciterId: 'minshawi', recordingId: '112', surah: 1, currentTime: 25, duration: 52, completed: false }, corruptStorage);
+  assert.equal(blockedRes.ok, false);
+  assert.equal(blockedRes.blocked, true);
+  assert.equal(corruptStore.get(QURAN_PROGRESS_KEY), rawCorrupted);
+
+  const unreadableStorage = {
+    getItem: () => { throw new Error('AccessDenied'); },
+    setItem: () => { throw new Error('ShouldNotWrite'); }
+  };
+  const unreadableRes = recordQuranProgress({}, { reciterId: 'minshawi', recordingId: '112', surah: 1, currentTime: 25, duration: 52, completed: false }, unreadableStorage);
+  assert.equal(unreadableRes.blocked, true);
+
+  // 4. CSS & JS wiring checks: [hidden] rules, close button alignment, rapid-switch guard, sync hooks
+  const [readerCss, indexCss, navCss, playerCss, playerJs, appJs, swSrc, buildSrc] = await Promise.all([
+    readFile('quran-reader.css', 'utf8'),
+    readFile('quran-index.css', 'utf8'),
+    readFile('nav.css', 'utf8'),
+    readFile('player.css', 'utf8'),
+    readFile('audio-player.js', 'utf8'),
+    readFile('app.js', 'utf8'),
+    readFile('sw.js', 'utf8'),
+    readFile('build.mjs', 'utf8')
+  ]);
+  assert.ok(readerCss.includes('.qr-listen-resume[hidden]') && indexCss.includes('.qi-listen-resume[hidden]'));
+  assert.ok(navCss.includes('#close-share-dialog') && navCss.includes('#qr-ayah-close') && navCss.includes('#qr-reciter-close') && navCss.includes('#mobile-sheet-close') && navCss.includes('#stop-audio.ap-close-btn'));
+  assert.ok(playerCss.includes('padding: 0;') && playerCss.includes('line-height: 0;'));
+  assert.ok(playerJs.includes('pendingSeekToken === sourceToken && pendingSeekTime > 0'));
+  assert.ok(appJs.includes('syncIndexListenResumeUI()') && appJs.includes('syncReaderListenUI()') && appJs.includes('recordQuranProgressLocked('));
+  assert.ok(swSrc.includes("const SW_VERSION = 'development-94';") && buildSrc.includes('development-94'));
+});
+
+test('Phase 03.5.3.2: centralized pending-resume progress guard, partial/mismatched corruption protection, stale write guard & retry UI, SW 89', async () => {
+  const {
+    QURAN_PROGRESS_KEY,
+    makeQuranProgressKey,
+    loadQuranProgressState,
+    recordQuranProgress,
+    recordQuranProgressLocked
+  } = await import('./quran-listening.js');
+
+  // 1. Partially corrupted progress map & mismatched keys block destructive writes and preserve original bytes + valid entries
+  const validEntry = { reciterId: 'minshawi', recordingId: '112', surah: 1, currentTime: 120, duration: 300, updatedAt: 1000, completed: false };
+  const partialRaw = JSON.stringify({
+    'minshawi:112:1': validEntry,
+    'broken-entry': { reciterId: 'minshawi', surah: 999 },
+    'wrong:key:1': { ...validEntry, surah: 2 }
+  });
+  const partialStore = new Map([[QURAN_PROGRESS_KEY, partialRaw]]);
+  const partialStorage = {
+    getItem: k => (partialStore.has(k) ? partialStore.get(k) : null),
+    setItem: (k, v) => partialStore.set(k, String(v))
+  };
+  const loaded = loadQuranProgressState(partialStorage);
+  assert.ok(loaded.error.length > 0, 'partial corruption sets error');
+  assert.equal(loaded.map['minshawi:112:1']?.currentTime, 120, 'valid entry preserved for display');
+
+  const blocked = await recordQuranProgressLocked({}, { reciterId: 'husary', recordingId: '118', surah: 2, currentTime: 30, duration: 200, completed: false }, partialStorage);
+  assert.equal(blocked.ok, false);
+  assert.equal(blocked.blocked, true);
+  assert.equal(partialStore.get(QURAN_PROGRESS_KEY), partialRaw, 'original storage bytes preserved');
+
+  // 2. Write failure & recovery + stale queued write protection
+  let failWrite = true;
+  const recoverStore = new Map([[QURAN_PROGRESS_KEY, JSON.stringify({ 'minshawi:112:1': { ...validEntry, updatedAt: 5000 } })]]);
+  const recoverStorage = {
+    getItem: k => (recoverStore.has(k) ? recoverStore.get(k) : null),
+    setItem: (k, v) => {
+      if (failWrite) throw new Error('QuotaExceeded');
+      recoverStore.set(k, String(v));
+    }
+  };
+  const failedWrite = await recordQuranProgressLocked({}, { reciterId: 'minshawi', recordingId: '112', surah: 1, currentTime: 140, duration: 300, completed: false, updatedAt: 6000 }, recoverStorage);
+  assert.equal(failedWrite.ok, false);
+  assert.ok(failedWrite.error.length > 0);
+  // Stale queued write (updatedAt 4000 < 5000) must not overwrite newer 5000 progress after recovery
+  failWrite = false;
+  const staleRes = await recordQuranProgressLocked({}, { reciterId: 'minshawi', recordingId: '112', surah: 1, currentTime: 10, duration: 300, completed: false, updatedAt: 4000 }, recoverStorage);
+  assert.equal(staleRes.stale, true);
+  assert.equal(loadQuranProgressState(recoverStorage).map['minshawi:112:1'].currentTime, 120);
+
+  // Newer write (updatedAt 7000) succeeds after recovery
+  const recovRes = await recordQuranProgressLocked({}, { reciterId: 'minshawi', recordingId: '112', surah: 1, currentTime: 145, duration: 300, completed: false, updatedAt: 7000 }, recoverStorage);
+  assert.equal(recovRes.ok, true);
+  assert.equal(loadQuranProgressState(recoverStorage).map['minshawi:112:1'].currentTime, 145);
+
+  // 3. Centralized emitProgress guard in audio-player.js & retry UI in app.js
+  const [playerJs, appJs, swSrc, buildSrc] = await Promise.all([
+    readFile('audio-player.js', 'utf8'),
+    readFile('app.js', 'utf8'),
+    readFile('sw.js', 'utf8'),
+    readFile('build.mjs', 'utf8')
+  ]);
+  assert.ok(playerJs.includes('function hasPendingInitialResume()') && playerJs.includes('function emitProgress('));
+  assert.equal((playerJs.match(/onProgress\?\./g) || []).length, 1, 'all progress emissions go through centralized emitProgress');
+  assert.ok(appJs.includes('id="qi-listen-retry"') && appJs.includes('id="qr-listen-error"') && appJs.includes('id="qr-listen-retry"'));
+  assert.ok(swSrc.includes("const SW_VERSION = 'development-94';") && buildSrc.includes('development-94'));
+});
+
+test('Phase 03.5.3.3: strict field-type validation, pending failed write retry & cross-tab freshness, SW 90', async () => {
+  const {
+    QURAN_PROGRESS_KEY,
+    validateQuranProgressEntry,
+    loadQuranProgressState,
+    recordQuranProgressLocked
+  } = await import('./quran-listening.js');
+
+  // 1. Strict type validation rejects null, booleans, arrays, objects, numeric strings, string booleans
+  const valid = { reciterId: 'minshawi', recordingId: '112', surah: 1, currentTime: 120, duration: 300, updatedAt: 1000, completed: false };
+  assert.ok(validateQuranProgressEntry(valid));
+  assert.equal(validateQuranProgressEntry({ ...valid, currentTime: null }), null);
+  assert.equal(validateQuranProgressEntry({ ...valid, currentTime: '120' }), null);
+  assert.equal(validateQuranProgressEntry({ ...valid, duration: false }), null);
+  assert.equal(validateQuranProgressEntry({ ...valid, surah: '1' }), null);
+  assert.equal(validateQuranProgressEntry({ ...valid, updatedAt: [] }), null);
+  assert.equal(validateQuranProgressEntry({ ...valid, completed: 'false' }), null);
+  assert.equal(validateQuranProgressEntry({ ...valid, everCompleted: 'true' }), null);
+
+  // currentTime:null and completed:"false" in storage block destructive writes and preserve original bytes
+  const badRaw = JSON.stringify({
+    'minshawi:112:1': valid,
+    'minshawi:112:2': { ...valid, surah: 2, currentTime: null },
+    'minshawi:112:3': { ...valid, surah: 3, completed: 'false' }
+  });
+  const badStore = new Map([[QURAN_PROGRESS_KEY, badRaw]]);
+  const badStorage = {
+    getItem: k => (badStore.has(k) ? badStore.get(k) : null),
+    setItem: (k, v) => badStore.set(k, String(v))
+  };
+  const badState = loadQuranProgressState(badStorage);
+  assert.ok(badState.error.length > 0);
+  assert.equal(badState.map['minshawi:112:1']?.currentTime, 120);
+  const blocked = await recordQuranProgressLocked({}, { reciterId: 'husary', recordingId: '118', surah: 4, currentTime: 15, duration: 100, completed: false }, badStorage);
+  assert.equal(blocked.blocked, true);
+  assert.equal(badStore.get(QURAN_PROGRESS_KEY), badRaw);
+
+  // 2. Saved 120s -> failed save 150s -> repeated failures -> recovery -> persisted 150s; newer cross-tab survives retry
+  let failWrite = true;
+  const store = new Map([[QURAN_PROGRESS_KEY, JSON.stringify({ 'minshawi:112:1': { ...valid, updatedAt: 1000 } })]]);
+  const storage = {
+    getItem: k => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => {
+      if (failWrite) throw new Error('Quota');
+      store.set(k, String(v));
+    }
+  };
+  const pendingPayload = { reciterId: 'minshawi', recordingId: '112', surah: 1, currentTime: 150, duration: 300, completed: false, updatedAt: 2000 };
+  const r1 = await recordQuranProgressLocked({}, pendingPayload, storage);
+  assert.equal(r1.ok, false);
+  const r2 = await recordQuranProgressLocked({}, pendingPayload, storage);
+  assert.equal(r2.ok, false);
+  failWrite = false;
+  const r3 = await recordQuranProgressLocked({}, pendingPayload, storage);
+  assert.equal(r3.ok, true);
+  assert.equal(loadQuranProgressState(storage).map['minshawi:112:1'].currentTime, 150);
+
+  // Newer cross-tab progress (updatedAt: 5000) survives retry of older failed write (updatedAt: 2000)
+  store.set(QURAN_PROGRESS_KEY, JSON.stringify({ 'minshawi:112:1': { ...valid, currentTime: 210, updatedAt: 5000 } }));
+  const rStale = await recordQuranProgressLocked({}, pendingPayload, storage);
+  assert.equal(rStale.ok, true);
+  assert.equal(rStale.stale, true);
+  assert.equal(loadQuranProgressState(storage).map['minshawi:112:1'].currentTime, 210);
+
+  // 3. app.js retry wiring & SW 90
+  const [appJs, swSrc, buildSrc] = await Promise.all([
+    readFile('app.js', 'utf8'),
+    readFile('sw.js', 'utf8'),
+    readFile('build.mjs', 'utf8')
+  ]);
+  assert.ok(appJs.includes('pendingQuranProgressWrites') && appJs.includes('async function retryQuranProgress()'));
+  assert.ok(swSrc.includes("const SW_VERSION = 'development-94';") && buildSrc.includes('development-94'));
+});
+
+test('Phase 03.5.4.2: quran-timing validation, binary search, dedupe/cache, highlight toggle & SW 91', async () => {
+  const {
+    validateSurahTimings,
+    findActiveAyahAtTime,
+    fetchSurahTimings,
+    getCachedSurahTimings,
+    clearTimingCacheForTesting,
+    loadAyahHighlightEnabled,
+    saveAyahHighlightEnabled
+  } = await import('./quran-timing.js');
+
+  // 1. Validation ignores ayah 0, requires sequential 1..N, no overlaps, plausible duration
+  const sample = [
+    { ayah: 0, start_time: 0, end_time: 7204 },
+    { ayah: 1, start_time: 7204, end_time: 12143 },
+    { ayah: 2, start_time: 12500, end_time: 17707 },
+    { ayah: 3, start_time: 17707, end_time: 22000 }
+  ];
+  const valid = validateSurahTimings(sample, 3, 23000);
+  assert.equal(valid?.length, 3);
+  assert.equal(valid?.[0].ayah, 1);
+
+  // Reject missing ayah, overlap, non-sequential, invalid interval, implausible duration
+  assert.equal(validateSurahTimings(sample, 4, 23000), null);
+  assert.equal(validateSurahTimings([sample[1], { ayah: 2, start_time: 12000, end_time: 17000 }, sample[3]], 3, 23000), null);
+  assert.equal(validateSurahTimings([sample[1], { ayah: 3, start_time: 12500, end_time: 17707 }], 2, 23000), null);
+  assert.equal(validateSurahTimings([{ ayah: 1, start_time: 1000, end_time: 1000 }], 1, 2000), null);
+  assert.equal(validateSurahTimings(sample, 3, 5000), null, 'last end_time > audioDurationMs + 2500 rejected');
+
+  // 2. Binary search resolves active ayah and returns null during Basmalah / gaps / trailing silence
+  assert.equal(findActiveAyahAtTime(valid, 3000), null, 'Basmalah gap');
+  assert.equal(findActiveAyahAtTime(valid, 7204), 1);
+  assert.equal(findActiveAyahAtTime(valid, 12300), null, 'inter-ayah gap');
+  assert.equal(findActiveAyahAtTime(valid, 15000), 2);
+  assert.equal(findActiveAyahAtTime(valid, 22000), null, 'trailing silence');
+
+  // 3. fetchSurahTimings deduplicates concurrent requests, uses recording.id, and caches
+  clearTimingCacheForTesting();
+  let fetchCount = 0;
+  let lastUrl = '';
+  const mockFetch = async url => {
+    fetchCount++;
+    lastUrl = url;
+    await new Promise(r => setTimeout(r, 15));
+    return { ok: true, json: async () => sample };
+  };
+  const [f1, f2] = await Promise.all([
+    fetchSurahTimings('112', 1, 3, { fetchImpl: mockFetch }),
+    fetchSurahTimings('112', 1, 3, { fetchImpl: mockFetch })
+  ]);
+  assert.equal(fetchCount, 1);
+  assert.ok(lastUrl.includes('surah=1&read=112'));
+  assert.equal(f1?.length, 3);
+  assert.equal(f2?.length, 3);
+  assert.equal(getCachedSurahTimings('112', 1)?.length, 3);
+
+  // 4. Persistent highlight toggle (default true)
+  const stMap = new Map();
+  const mockSt = { getItem: k => stMap.get(k) ?? null, setItem: (k, v) => stMap.set(k, String(v)) };
+  assert.equal(loadAyahHighlightEnabled(mockSt), true);
+  assert.equal(saveAyahHighlightEnabled(false, mockSt), true);
+  assert.equal(loadAyahHighlightEnabled(mockSt), false);
+
+  // 5. Registration & CSS
+  const [appJs, readerCss, buildSrc, serverSrc, swSrc] = await Promise.all([
+    readFile('app.js', 'utf8'),
+    readFile('quran-reader.css', 'utf8'),
+    readFile('build.mjs', 'utf8'),
+    readFile('server.mjs', 'utf8'),
+    readFile('sw.js', 'utf8')
+  ]);
+  assert.ok(appJs.includes('id="qr-mode-highlight"') && appJs.includes('syncAyahHighlight()'));
+  assert.ok(readerCss.includes('.qr-ayah.is-playing-ayah'));
+  assert.ok(buildSrc.includes("'quran-timing.js'") && serverSrc.includes("'quran-timing.js'") && swSrc.includes("'quran-timing.js'"));
+  assert.ok(swSrc.includes("const SW_VERSION = 'development-94';") && buildSrc.includes('development-94'));
+});
+
+test('Phase 03.5.4.2.1: verified opening corrections (118:1, 123:9), .is-target suppression, transient 408/429/5xx retry & online recovery, SW 92', async () => {
+  const {
+    VERIFIED_OPENING_STARTS,
+    validateSurahTimings,
+    findActiveAyahAtTime,
+    fetchSurahTimings,
+    getCachedSurahTimings,
+    canAttemptTimingFetch,
+    resetTransientTimingRetries,
+    clearTimingCacheForTesting
+  } = await import('./quran-timing.js');
+
+  // 1. Opening accuracy: 118:1 (6500ms) and 123:9 (7950ms) leave Isti'adhah unhighlighted without shifting ayah 2+
+  assert.equal(VERIFIED_OPENING_STARTS['118:1'], 6500);
+  assert.equal(VERIFIED_OPENING_STARTS['123:9'], 7950);
+  const husaryS1Sample = [
+    { ayah: 1, start_time: 0, end_time: 12360 },
+    { ayah: 2, start_time: 12361, end_time: 18030 }
+  ];
+  const adjusted = validateSurahTimings(husaryS1Sample, 2, 20000, VERIFIED_OPENING_STARTS['118:1']);
+  assert.equal(findActiveAyahAtTime(adjusted, 3000), null, 'Isti_adhah unhighlighted');
+  assert.equal(findActiveAyahAtTime(adjusted, 7000), 1, 'Bismillah (ayah 1) highlighted');
+  assert.equal(adjusted[1].startTime, 12361, 'subsequent ayahs not shifted');
+
+  // 2. Transient HTTP failures (408, 429, 503) are NOT permanently cached, respect backoff, and recover on retry / online
+  clearTimingCacheForTesting();
+  let calls = 0;
+  let now = 10000;
+  const seqStatuses = [503, 429, 200];
+  const mockFetch = async () => {
+    const st = seqStatuses[calls++] ?? 200;
+    if (st !== 200) return { ok: false, status: st };
+    return { ok: true, json: async () => [{ ayah: 1, start_time: 0, end_time: 5000 }] };
+  };
+  const r1 = await fetchSurahTimings('112', 1, 1, { fetchImpl: mockFetch, backoffMs: [500, 1000], nowFn: () => now });
+  assert.equal(r1, null);
+  assert.equal(getCachedSurahTimings('112', 1), undefined, '503 must not permanently cache null');
+  assert.equal(canAttemptTimingFetch('112', 1, now + 100), false, 'cooldown prevents storm');
+  now += 600;
+  assert.equal(canAttemptTimingFetch('112', 1, now), true);
+  const r2 = await fetchSurahTimings('112', 1, 1, { fetchImpl: mockFetch, backoffMs: [500, 1000], nowFn: () => now });
+  assert.equal(r2, null);
+  // Online recovery clears cooldown immediately
+  resetTransientTimingRetries();
+  const r3 = await fetchSurahTimings('112', 1, 1, { fetchImpl: mockFetch, backoffMs: [500, 1000], nowFn: () => now });
+  assert.equal(r3?.length, 1);
+  assert.equal(getCachedSurahTimings('112', 1)?.length, 1);
+
+  // Permanent 404 IS cached as null
+  const r404 = await fetchSurahTimings('114', 3, 200, { fetchImpl: async () => ({ ok: false, status: 404 }) });
+  assert.equal(r404, null);
+  assert.equal(getCachedSurahTimings('114', 3), null);
+
+  // 3. CSS & app.js wiring for .qr-has-playing-ayah & online recovery
+  const [readerCss, appJs, swSrc, buildSrc] = await Promise.all([
+    readFile('quran-reader.css', 'utf8'),
+    readFile('app.js', 'utf8'),
+    readFile('sw.js', 'utf8'),
+    readFile('build.mjs', 'utf8')
+  ]);
+  assert.ok(readerCss.includes('.qr-has-playing-ayah .qr-ayah.is-target:not(.is-playing-ayah)'));
+  assert.ok(appJs.includes('qr-has-playing-ayah') && appJs.includes('resetTransientTimingRetries()'));
+  assert.ok(swSrc.includes("const SW_VERSION = 'development-94';") && buildSrc.includes('development-94'));
+});
+
+test('Phase 03.5.4.2.2: redesigned showPassage family reader, non-permanent target highlight, remaining-backoff timing retry & SW 93', async () => {
+  const {
+    fetchSurahTimings,
+    getTimingRetryDelayMs,
+    clearTimingCacheForTesting
+  } = await import('./quran-timing.js');
+
+  // 1. getTimingRetryDelayMs reports actual remaining backoff (1500ms -> 4000ms -> null when exhausted)
+  clearTimingCacheForTesting();
+  let now = 1000;
+  await fetchSurahTimings('123', 1, 7, { fetchImpl: async () => ({ ok: false, status: 503 }), nowFn: () => now });
+  assert.equal(getTimingRetryDelayMs('123', 1, now), 1500);
+  now += 1500;
+  assert.equal(getTimingRetryDelayMs('123', 1, now), 0);
+  await fetchSurahTimings('123', 1, 7, { fetchImpl: async () => ({ ok: false, status: 503 }), nowFn: () => now });
+  assert.equal(getTimingRetryDelayMs('123', 1, now), 4000);
+  now += 4000;
+  await fetchSurahTimings('123', 1, 7, { fetchImpl: async () => ({ ok: false, status: 503 }), nowFn: () => now });
+  assert.equal(getTimingRetryDelayMs('123', 1, now), null, 'exhausted after max retries');
+
+  // 2. Family reader redesign, non-permanent target highlight & scheduleTimingRetry wiring
+  const [appJs, swSrc, buildSrc] = await Promise.all([
+    readFile('app.js', 'utf8'),
+    readFile('sw.js', 'utf8'),
+    readFile('build.mjs', 'utf8')
+  ]);
+  assert.ok(appJs.includes('id="qr-family-toggle"') && appJs.includes('id="qr-family-restart"') && appJs.includes('function bindReaderInteractions('));
+  assert.ok(appJs.includes('function clearTargetHighlight()') && appJs.includes('setTimeout(clearTargetHighlight, 2000)'));
+  assert.ok(appJs.includes('getTimingRetryDelayMs(') && appJs.includes('function scheduleTimingRetry('));
+  assert.ok(swSrc.includes("const SW_VERSION = 'development-94';") && buildSrc.includes('development-94'));
+});
+
+test('Phase 03.5.4.2.2.1: shared-page targetSurah identity & state-specific family passage icons, SW 94', async () => {
+  const [appJs, swSrc, buildSrc] = await Promise.all([
+    readFile('app.js', 'utf8'),
+    readFile('sw.js', 'utf8'),
+    readFile('build.mjs', 'utf8')
+  ]);
+  assert.ok(appJs.includes('targetSurah = 0') && appJs.includes('chapter.number === targetSurah && a.numberInSurah === target'));
+  assert.ok(appJs.includes('targetSurah: n, explicitTarget: isExplicitTarget'));
+  assert.ok(appJs.includes("st === 'playing'") && appJs.includes("iconSvg('refresh', '', 'ap-spin')") && appJs.includes("iconSvg('refresh')"));
+  assert.ok(swSrc.includes("const SW_VERSION = 'development-94';") && buildSrc.includes('development-94'));
 });
