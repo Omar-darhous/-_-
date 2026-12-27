@@ -884,6 +884,40 @@ test('splitBismillahDisplay handles 1:1, 2:1, 9:1, 27:30, 108:1, uncertain prefi
   assert.deepEqual(splitBismillahDisplay(uncertain, 112, 1), { bismillah: null, text: uncertain });
 });
 
+test('devotion search spans sections and respects saved favorites', async () => {
+  const {entries, matchDevotions} = await import('./devotions.js');
+  for (const list of Object.values(entries)) assert.equal(new Set(list.map(item => item.key)).size, list.length);
+  const found = matchDevotions('dua','all','اشرح صدري');
+  assert.equal(found[0].ayah, 25);
+  assert.deepEqual(matchDevotions('dua','all','',new Set([found[0].key])),found);
+  assert.deepEqual(entries.azkar.filter(z => z.surah).map(z => z.surah), [2,112,113,114,2,112,113,114]);
+});
+
+test('daily adhkar cover the Hisn chapter, keeping the two periods distinct', () => {
+  const morning = azkar['أذكار الصباح'], evening = azkar['أذكار المساء'];
+  for (const list of [morning,evening]) {
+    assert.equal(list[0].ayah,255);
+    assert.ok(list.every(x => x.text && x.source && x.target > 0));
+    assert.deepEqual(list.slice(1,4).map(x => x.target), [3,3,3]);
+    assert.equal(list.find(x => x.hisn===83).target,7);
+    assert.equal(list.find(x => x.hisn===80).target,4);
+    assert.equal(list.find(x => x.hisn===91).target,100);
+  }
+  assert.deepEqual(morning.find(x => x.hisn===92).choices,[1,10,100]);
+  assert.deepEqual(evening.find(x => x.hisn===92).choices,[1,10]);
+  assert.ok(!morning.some(x => x.hisn===97));
+  assert.ok(!evening.some(x => [94,95,96].includes(x.hisn)));
+  assert.equal(new Set([...morning,...evening].map(x => x.hisn)).size,23);
+});
+
+test('dhikr progress caps goals, ignores invalid values and excludes free counts', async () => {
+  const {progressFor, countFor} = await import('./devotions.js');
+  const list = [{key:'a',target:3},{key:'b',target:4},{key:'c',target:null}];
+  const counts = {a:9,b:-2,c:40};
+  assert.deepEqual(progressFor(list,counts), {done:3,total:7});
+  assert.equal(countFor(list[2],counts),40);
+});
+
 test('duas has 31 valid entries, approved citation corrections are applied, and family labels are unified', async () => {
   assert.equal(duas.length, 31);
   for (const d of duas) {
@@ -4093,4 +4127,64 @@ test('H.1: four timed transitions, follow switch, external highlight ownership',
       else delete globalThis[k];
     }
   }
+});
+
+test('Hisn library exposes each section, source and counter with stable distinct keys', async () => {
+  const {entries, matchDevotions} = await import('./devotions.js');
+  const book = entries.hisn;
+  assert.equal(book.length,302);
+  assert.equal(new Set(book.map(i=>i.group)).size,133);
+  assert.equal(new Set(book.map(i=>i.key)).size,302);
+  assert.ok(book.every(i=>i.text.trim() && i.source.split(' · ').at(-1).trim() && Number.isInteger(i.target) && i.target > 0));
+  assert.ok(matchDevotions('hisn','all','دعاء السفر').some(i=>i.key==='hisn/97-1'));
+  assert.deepEqual(book.filter(i=>i.key.startsWith('hisn/29-')).slice(7,10).map(i=>i.target),[33,33,34]);
+});
+
+test('all devotional cards have real audio with complete chapter and ayah coverage',async()=>{
+  const {entries}=await import('./devotions.js');
+  const {trackFor}=await import('./devotion-audio.js');
+  const {audioSizes}=await import('./devotion-tracks.js');
+  const fs=await import('node:fs');
+  const used=new Set(Object.values(entries).flat().map(item=>trackFor(item).file));
+  used.add('020026.mp3');
+  assert.deepEqual(used,new Set(Object.keys(audioSizes)));
+  for(const [file,size] of Object.entries(audioSizes)){
+    assert.ok(size>5000);
+    assert.equal(fs.statSync('devotion-audio/'+file).size,size);
+  }
+  assert.equal(trackFor(entries.hisn[1]).file,'3.mp3');
+  assert.equal(trackFor(entries.dua[0]).file,'002201.mp3');
+});
+
+test('tasbih keeps legacy totals out of daily counts, validates goals and isolates rounds',async()=>{
+  const {restoreTasbih,parseGoal,changeCount,statistics}=await import('./tasbih.js');
+  const s=restoreTasbih(null,42);
+  assert.equal(s.items[0].count,42);
+  assert.equal(parseGoal('١٠٠'),100);
+  assert.equal(parseGoal('0'),null);
+  assert.equal(parseGoal('3.5'),null);
+  const now=new Date(2026,0,1);
+  for(const days of [0,1,6,7,29,30])changeCount(s,1,new Date(2026,0,1-days));
+  const stats=statistics(s.days,now);
+  assert.deepEqual([stats.today,stats.week,stats.month],[1,3,5]);
+  s.selected=1;
+  s.items[1].goal=1;
+  changeCount(s,1,now);changeCount(s,1,now);
+  assert.equal(s.items[1].count,1);
+  changeCount(s,-1,now);
+  assert.equal(s.items[1].count,0);
+  assert.equal(s.items[0].count,48);
+  assert.deepEqual(restoreTasbih(JSON.parse(JSON.stringify(s))),s);
+});
+
+test('prayer calendar rolls at Cairo midnight and uses tomorrow’s fajr after isha', async()=>{
+  const {dailySchedule}=await import('./prayer.js');
+  const at=(date,offset=0)=>dailySchedule(new Date(date),'Africa/Cairo',30.0444,31.2357,offset);
+  const before=at('2026-12-27T21:59:59Z');
+  const after=at('2026-12-27T22:00:00Z');
+  assert.equal(before.tomorrow,true);
+  assert.equal(before.at,after.times[0]);
+  assert.notEqual(before.hijri,after.hijri);
+  assert.deepEqual(before.times,at('2026-12-27T22:00:00Z',-1).times);
+  assert.ok(after.times.every((v,i,a)=>!i||v>a[i-1]));
 });

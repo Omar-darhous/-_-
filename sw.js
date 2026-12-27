@@ -51,7 +51,7 @@ const assets = [
   'quran-reciters.js',
   'quran-listening.js',
   'quran-timing.js',
-  'quran-downloads.js',
+  'quran-downloads.js', 'devotions.js', 'devotions.css', 'hisn.js', 'devotion-tracks.js', 'devotion-audio.js', 'tasbih.js', 'tasbih.css',
   'manifest-builder.js',
   'install.js',
   'manifest-fallback.webmanifest',
@@ -248,6 +248,12 @@ self.addEventListener('fetch', event => {
 
   const url = new URL(event.request.url);
   const canonicalUrl = url.origin + url.pathname;
+
+  if (canonicalUrl.startsWith(scope + 'devotion-audio/') && /\.(mp3|wav)$/.test(url.pathname)) {
+    event.respondWith(serveCachedMedia(event.request, canonicalUrl,
+      url.pathname.endsWith('.wav') ? 'audio/wav' : 'audio/mpeg', 'devotions-v1-' + scope));
+    return;
+  }
 
   if (url.origin === 'https://cdn.mp3quran.net' && !url.search &&
       url.pathname.startsWith('/audio/') && url.pathname.endsWith('.mp3')) {

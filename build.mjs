@@ -1,3 +1,5 @@
+import { audioSizes } from './devotion-tracks.js';
+const devotionFiles = Object.keys(audioSizes).map(file => 'devotion-audio/' + file);
 import { mkdir, copyFile, readFile, writeFile, rm } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { QURAN_DATASET_FILE, QURAN_DATASET_SHA256, validateQuran } from './data.js';
@@ -53,11 +55,12 @@ const appIconFiles = [
 ];
 const shellFiles = ['family-sync.js', 'family-ayah-timings.js', 'basmala.wav', 'index.html', 'design-system.css', 'style.css', 'nav.css', 'hero.css', 'memorial.css', 'media-cards.css', 'player.css', 'recitations.css', 'ramadan-video.css', 'offline-center.css', 'feature-cards.css', 'verse-section.css', 'footer.css', 'quran-index.css', 'quran-reader.css', 'update-toast.css', 'home-verses.js', 'hero-fallbacks.js', 'app-icons.js', 'app-update.js', 'quran-index.js', 'quran-reader.js', 'quran-bookmarks.js', 'quran-reciters.js', 'quran-listening.js', 'quran-timing.js', 'manifest-builder.js', 'app.js', 'audio-player.js', 'recitation-progress.js', 'recitation-share.js', 'ramadan-video.js', 'ramadan-share.js', 'data.js', 'icon.svg', 'icons.js', 'prayer.js', 'extra-azkar.js', 'offline-media.js', 'season.js', 'season-overrides.js', 'nav.js', QURAN_DATASET_FILE, 'quran-uthmani-tanzil-v1.1-marks.LICENSE.txt', 'install.js', 'sw.js', 'icon-180.png', 'icon-192.png', 'icon-512.png', ...appIconFiles, 'hero-classic.webp', 'hero-classic-mobile.webp', 'hero-ramadan.webp', 'hero-ramadan-mobile.webp', 'hero-last-ten-nights.webp', 'hero-last-ten-nights-mobile.webp', 'hero-eid-al-fitr.webp', 'hero-eid-al-fitr-mobile.webp', 'recitations-card.webp', 'ramadan-card.webp', 'ramadan-video-poster.webp'];
 await mkdir('dist/basmalas', { recursive: true });
-shellFiles.push('quran-downloads.js');
+shellFiles.push('quran-downloads.js', 'devotions.js', 'devotions.css', 'hisn.js', 'devotion-tracks.js', 'devotion-audio.js', 'tasbih.js', 'tasbih.css');
 for (const reader of QURAN_RECITERS) {
   for (const rec of reader.recordings) shellFiles.push(`basmalas/${rec.id}.wav`);
 }
-const files = [...mediaFiles, ...shellFiles];
+await mkdir('dist/devotion-audio', {recursive:true});
+const files = [...devotionFiles, ...mediaFiles, ...shellFiles];
 const version = createHash('sha256');
 for (const file of files) {
   await copyFile(file, `dist/${file}`);

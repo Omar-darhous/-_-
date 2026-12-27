@@ -1,3 +1,5 @@
+import { audioSizes } from './devotion-tracks.js';
+const devotionFiles = Object.keys(audioSizes).map(file => 'devotion-audio/' + file);
 import http from 'node:http';
 import {createReadStream} from 'node:fs';
 import {stat, readFile} from 'node:fs/promises';
@@ -8,7 +10,8 @@ import { QURAN_RECITERS } from './quran-reciters.js';
 
 const root = process.env.SERVE_DIR ? path.resolve(process.cwd(), process.env.SERVE_DIR) : process.cwd();
 const allowed = new Set([
-  'quran-downloads.js',
+  ...devotionFiles,
+  'quran-downloads.js', 'devotions.js', 'devotions.css', 'hisn.js', 'devotion-tracks.js', 'devotion-audio.js', 'tasbih.js', 'tasbih.css',
   ...QURAN_RECITERS.flatMap(r => r.recordings.map(rec => `basmalas/${rec.id}.wav`)),
   'family-sync.js', 'family-ayah-timings.js', 'basmala.wav',
   'grandfather-waqiah.m4a',

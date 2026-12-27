@@ -36,6 +36,7 @@ export function getBufferedPercent(audio) {
 }
 
 export function detectTrackKind(source = '', reciter = '') {
+  if (source?.startsWith('./devotion-audio/')) return 'devotion';
   if (String(reciter).includes('جدي') || /grandfather-/i.test(String(source))) return 'family';
   return 'quran';
 }
@@ -239,7 +240,7 @@ export function initAudioPlayer({ onStateChange, onEnded, onProgress } = {}) {
     for (const id of ['ap-practice', 'ap-sheet-practice']) {
       const button = q(id);
       if (!button) continue;
-      button.hidden = !practiceRange;
+      button.hidden = !practiceRange || practiceRange.count === 1;
       if (practiceRange) {
         const { pass, count } = practiceRange;
         button.textContent = `إلغاء التكرار · ${pass}/${count}`;
@@ -515,7 +516,7 @@ export function initAudioPlayer({ onStateChange, onEnded, onProgress } = {}) {
     const isSame = store.source === source;
     const safeInitial = !forceRestart && Number.isFinite(initialTime) && initialTime > 0 ? initialTime : 0;
     cancelPractice();
-    if (practice && practice.end > safeInitial && Number.isInteger(practice.count) && practice.count > 1) {
+    if (practice && practice.end > safeInitial && Number.isInteger(practice.count) && practice.count >= 1) {
       practiceRange = { start: safeInitial, end: practice.end, count: practice.count, pass: 1 };
       renderPractice();
     }

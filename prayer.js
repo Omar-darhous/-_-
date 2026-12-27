@@ -41,35 +41,86 @@ export function prayerTimes(date, lat, lon) {
   return [noon - arc(-19.5), noon - arc(-0.833), noon, noon + arc(asrAltitude), noon + arc(-0.833), noon + arc(-17.5)];
 }
 let place = 'القاهرة';
+try {
+  const stored = localStorage.getItem('prayer-city');
+  if (Object.hasOwn(cities,stored)) place=stored;
+} catch {}
 let devicePosition;
 let request = 0;
+const labels = ['الفجر','الشروق','الظهر','العصر','المغرب','العشاء'];
+export function dailySchedule(now, zone, lat, lon, offset=0) {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', {timeZone:zone,year:'numeric',month:'numeric',day:'numeric'}).formatToParts(now).map(p=>[p.type,p.value]));
+  const midnight = Date.UTC(+parts.year,+parts.month-1,+parts.day+offset);
+  const instants = date => prayerTimes(date,lat,lon).map(t => date+Math.round(t)*60000);
+  const times=instants(midnight);
+  let next=times.findIndex((t,i)=>i!==1 && t>now.getTime());
+  const tomorrow=next<0;
+  if(tomorrow) next=0;
+  const at=tomorrow ? instants(midnight+86400000)[0] : times[next];
+  const format=(locale,options)=>new Intl.DateTimeFormat(locale,{timeZone:'UTC',...options}).format(midnight);
+  const day=format('ar-EG',{dateStyle:'full'});
+  const hijri=format('ar-EG-u-ca-islamic-umalqura',{year:'numeric',month:'long',day:'numeric'});
+  return {day,hijri,times,next,tomorrow,at};
+}
+function scheduleHTML(offset,home) {
+  const device=place==='device';
+  const [lat,lon]=device?devicePosition:cities[place];
+  const zone=device?Intl.DateTimeFormat().resolvedOptions().timeZone:'Africa/Cairo';
+  const clock=new Intl.DateTimeFormat('ar-EG',{timeZone:zone,hour:'numeric',minute:'2-digit'});
+  const {day,hijri,times,next,tomorrow,at}=dailySchedule(new Date(),zone,lat,lon,offset);
+  const upcoming=!offset && Number.isFinite(at);
+  return `<article class="pt-card">
+    <div class="pt-heading"><div><h2>${hijri}</h2><span>${day}</span></div>
+    <div class="pt-location">${device?'موقعي الحالي':place}${home?'<a href="#prayer">مواقيت الصلاة ←</a>':''}</div></div>
+    <div class="pt-grid">${times.map((time,i)=>`<div class="${upcoming && !tomorrow && next===i?'pt-active':''}"><span>${labels[i]}</span><strong>${Number.isFinite(time)?clock.format(time):'غير متاح'}</strong></div>`).join('')}</div>
+    ${upcoming?`<p>الصلاة القادمة · ${labels[next]} ${tomorrow?'غدًا ':''}${clock.format(at)}</p>`:''}
+    ${home?'':'<small>المواقيت محسوبة بالطريقة المصرية والعصر بظلّ المثل، وقد تختلف دقائق عن تقويم المسجد. التاريخ الهجري حسب تقويم أم القرى وقد يختلف عن الرؤية المحلية.</small>'}
+  </article>`;
+}
+function watchSchedule(el,draw) {
+  draw();
+  const tick=()=>{
+    if(el.isConnected) draw();
+    else {clearInterval(timer);document.removeEventListener('visibilitychange',tick);}
+  };
+  const timer=setInterval(tick,15000);
+  document.addEventListener('visibilitychange',tick);
+}
+export function bindDailyPrayer() {
+  const el=document.querySelector('#daily-prayer');
+  if(el) watchSchedule(el,()=>{el.innerHTML=scheduleHTML(0,true);});
+}
 export function prayerView() {
   return `<section class="prayers"><div class="page-heading"><h1>مواقيت الصلاة</h1></div>
     <div class="place-controls"><label>المدينة <select id="city">${Object.keys(cities).map(name => '<option>'+name+'</option>').join('')}<option value="device" hidden>موقعي الحالي</option></select></label>
     <button class="secondary" id="locate">استخدام موقعي الحالي</button></div>
-    <p id="geo-status" role="status"></p><div id="schedule"></div></section>`;
+    <p id="geo-status" role="status"></p>
+    <div class="pt-nav"><button data-step="-1">اليوم السابق</button><button data-step="0">اليوم</button><button data-step="1">اليوم التالي</button></div>
+    <div id="schedule"></div></section>`;
 }
 export function bindPrayer() {
-  const city = document.querySelector('#city');
-  const status = document.querySelector('#geo-status');
-  city.value = place;
+  const city=document.querySelector('#city');
+  const status=document.querySelector('#geo-status');
+  const el=document.querySelector('#schedule');
+  city.value=place;
+  let offset=0;
   function draw() {
-    const device = place === 'device';
-    const [lat, lon] = device ? devicePosition : cities[place];
-    const zone = device ? Intl.DateTimeFormat().resolvedOptions().timeZone : 'Africa/Cairo';
-    const now = new Date();
-    const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', {timeZone:zone,year:'numeric',month:'numeric',day:'numeric'}).formatToParts(now).map(p=>[p.type,p.value]));
-    const midnight = Date.UTC(+parts.year, +parts.month-1, +parts.day);
-    const clock = new Intl.DateTimeFormat('ar-EG',{timeZone:zone,hour:'numeric',minute:'2-digit'});
-    const day = new Intl.DateTimeFormat('ar-EG',{timeZone:zone,dateStyle:'full'}).format(now);
-    const times = prayerTimes(midnight,lat,lon);
-
-    const labels = ['الفجر','الشروق','الظهر','العصر','المغرب','العشاء'];
-    document.querySelector('#schedule').innerHTML = `<article class="content-card"><h2>${day}</h2><p>${device?'موقعي الحالي':place} · التوقيت المحلي (${zone})</p><div class="time-grid">${times.map((t,i)=>'<div><span>'+labels[i]+'</span><strong>'+(Number.isFinite(t)?clock.format(midnight+Math.round(t)*60000):'غير متاح')+'</strong></div>').join('')}</div><small>مواقيت محسوبة بالطريقة المصرية، والعصر بظلّ المثل. قد تختلف دقائق عن تقويم المسجد المحلي.</small></article>`;
+    el.innerHTML=scheduleHTML(offset,false);
+    document.querySelector('.pt-nav [data-step="0"]').disabled=offset===0;
   }
-  draw();
-  const timer = setInterval(() => { if (city.isConnected) draw(); else clearInterval(timer); },60000);
-  city.onchange = () => { request++; place=city.value; status.textContent=''; draw(); };
+  document.querySelectorAll('.pt-nav button').forEach(b=>b.onclick=()=>{
+    const step=Number(b.dataset.step);
+    offset=step?offset+step:0;
+    draw();
+  });
+  watchSchedule(el,draw);
+  city.onchange=()=>{
+    request++;
+    place=city.value;
+    status.textContent='';
+    try { localStorage.setItem('prayer-city',place); } catch { status.textContent='تعذّر حفظ المدينة على هذا الجهاز.'; }
+    draw();
+  };
   document.querySelector('#locate').onclick = () => {
     if (!navigator.geolocation) { status.textContent='تحديد الموقع غير متاح. اختر مدينتك من القائمة.'; return; }
     const id = ++request;
