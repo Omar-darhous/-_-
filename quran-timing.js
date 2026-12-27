@@ -1,9 +1,14 @@
 export const AYAH_HIGHLIGHT_KEY = 'quran-ayah-highlight-v1';
 
 // Precisely verified on original MP3Quran audio via speech-envelope + API comparison:
-// Only adjustments where audible Isti'adhah precedes Ayah 1 while API starts Ayah 1 at 0ms.
+// Leave the opening invocation unhighlighted when the source includes it in ayah 1.
 // Subsequent ayahs are never shifted.
 export const VERIFIED_OPENING_STARTS = Object.freeze({
+  '113:1': 12020, '10924:1': 6700, '119:1': 11180, '10912:1': 9740,
+  '103:1': 7760, '133:1': 7780, '109:1': 8220, '241:1': 11420,
+  '288:1': 6420, '123:1': 6330, '320:1': 4180, '30:1': 3840,
+  '54:1': 3680, '31:1': 2900, '51:1': 9160, '53:1': 5260,
+  '112:1': 7720, '9:1': 5880, '106:1': 6260, '332:1': 9620,
   '118:1': 6500, // Husary Murattal S1: Isti'adhah 700..5350ms, Bismillah (ayah 1) starts at 6500ms
   '123:9': 7950  // Alafasy Murattal S9: Isti'adhah 1150..7400ms, Bara'ah (ayah 1) starts at 7950ms
 });
@@ -133,12 +138,17 @@ export function getCachedSurahTimings(recordingId, surah, audioDurationMs = null
   return isTimingPlausibleForDuration(cached, audioDurationMs) ? cached : null;
 }
 
+export const reciterCacheName = 'quran-downloads-v1-' + new URL('./', import.meta.url).href;
+export const timingUrl = (recordingId, surah) =>
+  `https://www.mp3quran.net/api/v3/ayat_timing?surah=${surah}&read=${encodeURIComponent(recordingId)}`;
+
 export async function fetchSurahTimings(
   recordingId,
   surah,
   expectedAyahCount,
   {
     fetchImpl = globalThis.fetch,
+    retryMissing = false,
     audioDurationMs = null,
     backoffMs = DEFAULT_BACKOFF_MS,
     nowFn = Date.now
@@ -147,6 +157,10 @@ export async function fetchSurahTimings(
   const s = Number(surah);
   if (!recordingId || !Number.isInteger(s) || s < 1 || s > 114) return null;
   const key = `${recordingId}:${s}`;
+  if (retryMissing && !timingCache.get(key)) {
+    timingCache.delete(key);
+    retryState.delete(key);
+  }
   if (timingCache.has(key)) {
     const cached = timingCache.get(key);
     return cached && isTimingPlausibleForDuration(cached, audioDurationMs) ? cached : null;
@@ -164,11 +178,15 @@ export async function fetchSurahTimings(
   }
   if (typeof fetchImpl !== 'function') return null;
 
-  const url = `https://www.mp3quran.net/api/v3/ayat_timing?surah=${s}&read=${encodeURIComponent(recordingId)}`;
+  const url = timingUrl(recordingId, s);
   const openingStartMs = VERIFIED_OPENING_STARTS[key] || 0;
   const promise = (async () => {
     try {
-      const resp = await fetchImpl(url);
+      let saved;
+      if (typeof caches !== 'undefined' && fetchImpl === globalThis.fetch) {
+        try { saved = await (await caches.open(reciterCacheName)).match(url); } catch {}
+      }
+      const resp = saved || await fetchImpl(url, { signal: AbortSignal.timeout(15000) });
       if (!resp) {
         const attempts = (retryState.get(key)?.attempts || 0) + 1;
         const delay = backoffMs[Math.min(attempts - 1, Math.max(0, maxRetries - 1))] ?? 4000;

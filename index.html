@@ -97,7 +97,19 @@
     </div>
     <button type="button" id="qr-ayah-close" class="icon-button" aria-label="إغلاق خيارات الآية"><svg class="ds-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
   </div>
-  <blockquote id="qr-ayah-sheet-preview" class="qr-sheet-preview"></blockquote>
+  <blockquote id="qr-ayah-sheet-preview" class="qr-sheet-preview" tabindex="0" aria-label="نص الآية"></blockquote>
+  <div class="qr-practice">
+    <label><input type="checkbox" id="qr-repeat-enabled"> تكرار للحفظ والمراجعة</label>
+    <div id="qr-repeat-fields" hidden>
+      <label>حتى الآية <input id="qr-repeat-end" type="number" inputmode="numeric" required></label>
+      <label>عدد المرات <input id="qr-repeat-count" type="number" inputmode="numeric" min="2" max="99" value="3" required></label>
+    </div>
+    <small id="qr-repeat-error" role="alert"></small>
+  </div>
+  <div class="qr-verse-play">
+    <button type="button" class="qr-sheet-btn" id="qr-act-play"></button>
+    <button type="button" class="qr-sheet-btn" id="qr-act-family" hidden></button>
+  </div>
   <div class="qr-sheet-actions">
     <button type="button" class="qr-sheet-btn" id="qr-act-bookmark"></button>
     <button type="button" class="qr-sheet-btn" id="qr-act-copy"></button>

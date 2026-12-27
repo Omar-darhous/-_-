@@ -106,6 +106,15 @@
   height: 22px;
 }
 
+.ap-practice:not([hidden]) {
+  display: block;
+  background: transparent;
+  padding: 2px 0;
+  border: 0;
+  color: var(--gold-royal);
+  cursor: pointer;
+  font: 700 .8rem/1.5 var(--font-ui);
+}
 .ap-meta {
   min-width: 0;
 }

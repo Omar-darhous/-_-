@@ -83,6 +83,10 @@ export function initAudioPlayer({ onStateChange, onEnded, onProgress } = {}) {
   }
 
   let sourceToken = 0;
+  let inBasmala = false;
+  let practiceRange = null;
+  let practiceTimer;
+  const hasBasmalaIntro = source => /^(?:\.\/)?grandfather-(?:naml\.mp3|waqiah\.m4a|saffat\.m4a)$/.test(source);
   let pendingSeekTime = 0;
   let pendingSeekToken = -1;
   let lastSavedTimeMs = 0;
@@ -128,6 +132,7 @@ export function initAudioPlayer({ onStateChange, onEnded, onProgress } = {}) {
         <div class="ap-meta">
           <strong id="audio-title" class="ap-title"></strong>
           <small id="ap-reciter" class="ap-reciter"></small>
+          <button type="button" class="ap-practice" id="ap-practice" hidden></button>
         </div>
       </div>
       <div class="ap-center">
@@ -193,6 +198,7 @@ export function initAudioPlayer({ onStateChange, onEnded, onProgress } = {}) {
       <div class="ap-sheet-meta">
         <h2 id="ap-sheet-title" class="ap-sheet-title"></h2>
         <p id="ap-sheet-reciter" class="ap-sheet-reciter"></p>
+        <button type="button" class="ap-practice" id="ap-sheet-practice" hidden></button>
       </div>
       <div class="ap-sheet-progress" dir="ltr">
         <div class="ap-slider-wrap">
@@ -228,6 +234,56 @@ export function initAudioPlayer({ onStateChange, onEnded, onProgress } = {}) {
   }
 
   const q = id => document.getElementById(id);
+
+  function renderPractice() {
+    for (const id of ['ap-practice', 'ap-sheet-practice']) {
+      const button = q(id);
+      if (!button) continue;
+      button.hidden = !practiceRange;
+      if (practiceRange) {
+        const { pass, count } = practiceRange;
+        button.textContent = `إلغاء التكرار · ${pass}/${count}`;
+      }
+    }
+  }
+  function cancelPractice() {
+    clearTimeout(practiceTimer);
+    practiceRange = null;
+    renderPractice();
+  }
+  for (const id of ['ap-practice', 'ap-sheet-practice']) {
+    q(id)?.addEventListener('click', event => {
+      event.stopPropagation();
+      cancelPractice();
+    });
+  }
+  function finishPass() {
+    clearTimeout(practiceTimer);
+    const range = practiceRange;
+    if (range.pass >= range.count) {
+      cancelPractice();
+      audio.pause();
+      // Keep the stopped playhead inside the selected verse at joined boundaries.
+      if (!audio.ended && audio.currentTime >= range.end) {
+        audio.currentTime = Math.max(range.start, range.end - 0.025);
+      }
+      store.state = audio.ended ? 'ended' : 'paused';
+      renderUI();
+      emit();
+      return;
+    }
+    range.pass++;
+    renderPractice();
+    audio.currentTime = range.start;
+    if (audio.paused) togglePlayPause();
+  }
+  function watchPractice() {
+    clearTimeout(practiceTimer);
+    if (!practiceRange || inBasmala || audio.paused || audio.seeking || audio.ended || hasPendingInitialResume()) return;
+    const remaining = practiceRange.end - audio.currentTime;
+    if (remaining <= 0) return finishPass();
+    practiceTimer = setTimeout(watchPractice, Math.max(12, remaining * 1000 / audio.playbackRate));
+  }
 
   function emit() {
     onStateChange?.({ ...store });
@@ -323,7 +379,7 @@ export function initAudioPlayer({ onStateChange, onEnded, onProgress } = {}) {
 
     for (const id of ['audio-title', 'ap-sheet-title']) {
       const el = q(id);
-      if (el) el.textContent = store.title;
+      if (el) el.textContent = inBasmala ? 'البسملة · ' + store.title : store.title;
     }
     for (const id of ['ap-reciter', 'ap-sheet-reciter']) {
       const el = q(id);
@@ -447,17 +503,24 @@ export function initAudioPlayer({ onStateChange, onEnded, onProgress } = {}) {
   }
 
   function emitProgress(reason, { currentTime = audio.currentTime, duration = store.duration, completed = false } = {}) {
+    if (inBasmala) return;
     if (!store.source) return;
     if (hasPendingInitialResume()) return;
     if (!completed && (!Number.isFinite(currentTime) || audio.ended || store.state === 'ended')) return;
     onProgress?.({ source: store.source, currentTime, duration, completed, reason });
   }
 
-  function playTrack(source, title, reciter, { initialTime = 0, forceRestart = false } = {}) {
+  function playTrack(source, title, reciter, { initialTime = 0, forceRestart = false, skipIntro = false, intro = '', practice = null } = {}) {
     if (!source) return;
     const isSame = store.source === source;
     const safeInitial = !forceRestart && Number.isFinite(initialTime) && initialTime > 0 ? initialTime : 0;
-    if (!isSame) {
+    cancelPractice();
+    if (practice && practice.end > safeInitial && Number.isInteger(practice.count) && practice.count > 1) {
+      practiceRange = { start: safeInitial, end: practice.end, count: practice.count, pass: 1 };
+      renderPractice();
+    }
+    const restartIntro = hasBasmalaIntro(source) && (forceRestart || store.state === 'ended');
+    if (!isSame || restartIntro || intro || (inBasmala && (safeInitial > 0 || forceRestart))) {
       // Flush outgoing source progress before switching (never overwrite ended completion or pending resume seek!)
       emitProgress('switch');
       sourceToken += 1;
@@ -472,7 +535,8 @@ export function initAudioPlayer({ onStateChange, onEnded, onProgress } = {}) {
       store.buffered = 0;
       store.error = '';
       store.state = 'loading';
-      audio.src = source;
+      inBasmala = Boolean(intro) || (!skipIntro && safeInitial === 0 && hasBasmalaIntro(source));
+      audio.src = inBasmala ? (intro || './basmala.wav') : source;
       audio.playbackRate = store.speed;
       if ('preservesPitch' in audio) audio.preservesPitch = true;
     } else {
@@ -519,6 +583,10 @@ export function initAudioPlayer({ onStateChange, onEnded, onProgress } = {}) {
 
   function togglePlayPause() {
     if (!store.source) return;
+    if (audio.ended && !inBasmala && hasBasmalaIntro(store.source)) {
+      playTrack(store.source, store.title, store.reciter, { forceRestart: true });
+      return;
+    }
     if (!audio.paused && !audio.ended) {
       audio.pause();
       return;
@@ -542,14 +610,21 @@ export function initAudioPlayer({ onStateChange, onEnded, onProgress } = {}) {
 
   function retry() {
     if (!store.source) return;
+    const resumeAt = inBasmala ? pendingSeekTime : 0;
+    inBasmala = false;
+    store.currentTime = resumeAt;
+    store.duration = NaN;
     const src = store.source;
     const t = store.title;
     const r = store.reciter;
     sourceToken += 1;
+    pendingSeekTime = resumeAt;
+    pendingSeekToken = resumeAt > 0 ? sourceToken : -1;
     store.error = '';
     store.state = 'loading';
     audio.src = src;
     audio.load();
+    audio.playbackRate = store.speed;
     renderUI();
     emit();
     const myToken = sourceToken;
@@ -565,7 +640,9 @@ export function initAudioPlayer({ onStateChange, onEnded, onProgress } = {}) {
   }
 
   function stop() {
+    cancelPractice();
     emitProgress('stop');
+    inBasmala = false;
     sourceToken += 1;
     pendingSeekTime = 0;
     pendingSeekToken = -1;
@@ -594,7 +671,7 @@ export function initAudioPlayer({ onStateChange, onEnded, onProgress } = {}) {
 
   audio.addEventListener('loadedmetadata', bindToken(() => {
     store.duration = Number.isFinite(audio.duration) ? audio.duration : NaN;
-    if (pendingSeekToken === sourceToken && pendingSeekTime > 0 && Number.isFinite(audio.duration) && audio.duration > 0) {
+    if (!inBasmala && pendingSeekToken === sourceToken && pendingSeekTime > 0 && Number.isFinite(audio.duration) && audio.duration > 0) {
       const target = clampTime(pendingSeekTime, audio.duration);
       audio.currentTime = target;
       store.currentTime = target;
@@ -609,6 +686,7 @@ export function initAudioPlayer({ onStateChange, onEnded, onProgress } = {}) {
     renderTimeOnly();
   }));
   audio.addEventListener('timeupdate', bindToken(() => {
+    watchPractice();
     store.currentTime = audio.currentTime;
     store.buffered = getBufferedPercent(audio);
     renderTimeOnly();
@@ -619,6 +697,10 @@ export function initAudioPlayer({ onStateChange, onEnded, onProgress } = {}) {
     }
   }));
   audio.addEventListener('seeked', bindToken(() => {
+    if (practiceRange && !inBasmala && (audio.currentTime < practiceRange.start - 0.05 || audio.currentTime > practiceRange.end + 0.05)) {
+      cancelPractice();
+    }
+    watchPractice();
     store.currentTime = audio.currentTime;
     renderTimeOnly();
     emitProgress('seek');
@@ -644,12 +726,14 @@ export function initAudioPlayer({ onStateChange, onEnded, onProgress } = {}) {
     }
   }));
   audio.addEventListener('playing', bindToken(() => {
+    watchPractice();
     store.state = 'playing';
     store.error = '';
     renderUI();
     emit();
   }));
   audio.addEventListener('pause', bindToken(() => {
+    clearTimeout(practiceTimer);
     if (!audio.ended && store.state !== 'error' && store.state !== 'idle') {
       store.state = 'paused';
       renderUI();
@@ -658,6 +742,9 @@ export function initAudioPlayer({ onStateChange, onEnded, onProgress } = {}) {
     }
   }));
   audio.addEventListener('ended', bindToken(() => {
+    // Start the original track without completing it or advancing the playlist.
+    if (inBasmala) return retry();
+    if (practiceRange) return finishPass();
     store.state = 'ended';
     renderUI();
     emit();
@@ -665,6 +752,8 @@ export function initAudioPlayer({ onStateChange, onEnded, onProgress } = {}) {
     onEnded?.({ source: store.source, title: store.title, reciter: store.reciter, kind: store.kind });
   }));
   audio.addEventListener('error', bindToken(() => {
+    if (inBasmala) return retry();
+    cancelPractice();
     store.state = 'error';
     store.error = 'تعذّر تحميل التلاوة. تحقّق من اتصال الإنترنت ثم أعد المحاولة.';
     renderUI();
@@ -681,6 +770,7 @@ export function initAudioPlayer({ onStateChange, onEnded, onProgress } = {}) {
     }
   });
   audio.addEventListener('ratechange', () => {
+    watchPractice();
     store.speed = audio.playbackRate;
     const btn = q('ap-speed-btn');
     if (btn) btn.textContent = `${store.speed}x`;
@@ -813,6 +903,6 @@ export function initAudioPlayer({ onStateChange, onEnded, onProgress } = {}) {
     setExpanded,
     retry,
     stop,
-    getState: () => ({ ...store })
+    getState: () => ({ ...store, inBasmala })
   };
 }

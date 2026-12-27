@@ -2707,6 +2707,7 @@ test('Phase 03.4: multi-bookmarks migration, duplicate prevention, removal, exac
   // 6. Wiring & SW shell 78
   assert.ok(indexSrc.includes('id="qr-ayah-sheet"') && indexSrc.includes('id="qi-remove-bm-dialog"'));
   assert.ok(appSrc.includes('openAyahSheet') && appSrc.includes('data-bm-remove'));
+  assert.ok(appSrc.includes('sheetPreview.textContent = info.ayahText'));
   assert.ok(buildSrc.includes("'quran-bookmarks.js'") && serverSrc.includes("'quran-bookmarks.js'") && swSrc.includes("'quran-bookmarks.js'"));
   assert.ok(swSrc.includes("const SW_VERSION = 'development-94';") && buildSrc.includes('development-94'));
 });
@@ -3443,6 +3444,98 @@ test('Phase 03.5.3.3: strict field-type validation, pending failed write retry &
   assert.ok(swSrc.includes("const SW_VERSION = 'development-94';") && buildSrc.includes('development-94'));
 });
 
+test('Offline library respects incomplete recordings and distinguishes missing timings', async () => {
+  const { downloadInventory } = await import('./quran-downloads.js');
+  const items = downloadInventory([], '241');
+  assert.equal(items.length, 31);
+  assert.ok(!items.some(item => item.n === 2));
+  const first = items[0], second = items[1];
+  const keys = [first.url, second.url, second.timing, items[2].timing].map(url => ({url}));
+  assert.deepEqual(downloadInventory(keys, '').map(item => [item.n, item.synced]), [[1,false],[10,true]]);
+  assert.ok(downloadInventory(keys, '112').every(item => !item.saved));
+});
+
+test('Downloads deduplicate, resume missing timings, and reject partial or cancelled media', async () => {
+  const { saveSurah, pendingDownloads } = await import('./quran-downloads.js');
+  const { QURAN_RECITERS } = await import('./quran-reciters.js');
+  const { clearTimingCacheForTesting } = await import('./quran-timing.js');
+  const rec = QURAN_RECITERS[0].recordings[0];
+  const files = new Map();
+  const cache = { match: async key => files.get(key), put: async (key, response) => files.set(key, response) };
+  const original = globalThis.fetch;
+  let requests = 0, timingRequests = 0;
+  try {
+    clearTimingCacheForTesting();
+    globalThis.fetch = async url => {
+      if (url.includes('ayat_timing')) {
+        if (++timingRequests === 1) return new Response('', {status:503});
+        return Response.json([{ayah:1,start_time:0,end_time:1000}]);
+      }
+      requests++;
+      return new Response('audio', {headers:{'Content-Type':'audio/mpeg','Content-Length':url.endsWith('002.mp3') ? '50' : '5'}});
+    };
+    const save = () => saveSurah(cache, rec, 1, 1);
+    assert.deepEqual(await Promise.all([save(),save()]), [false,false]);
+    assert.equal(await save(), true);
+    assert.equal(requests, 1);
+    assert.equal(files.size, 2);
+    await assert.rejects(saveSurah(cache, rec, 2, 1), /Incomplete/);
+    await assert.rejects(saveSurah(cache, rec, 3, 1, AbortSignal.abort()), {name:'AbortError'});
+    assert.equal(files.size, 2);
+    assert.equal(pendingDownloads.size, 0);
+  } finally {
+    globalThis.fetch = original;
+    clearTimingCacheForTesting();
+  }
+});
+
+test('Each recording has an offline basmala with a complete PCM payload', async () => {
+  const { QURAN_RECITERS } = await import('./quran-reciters.js');
+  const { readFile } = await import('node:fs/promises');
+  const worker = await readFile('sw.js', 'utf8');
+  const ids = worker.match(/\[([\d, ]+)\]\.map\(id => `basmalas/)[1].split(', ');
+  const recordings = QURAN_RECITERS.flatMap(r => r.recordings);
+  assert.deepEqual(new Set(ids), new Set(recordings.map(r => r.id)));
+  for (const id of ids) {
+    const bytes = await readFile(`basmalas/${id}.wav`);
+    assert.equal(bytes.toString('ascii', 0, 4), 'RIFF');
+    assert.equal(bytes.readUInt32LE(40), bytes.length - 44);
+    assert.ok(bytes.length > 2 * bytes.readUInt32LE(28));
+  }
+});
+
+test('Offline reciter timings stay isolated by recording and surah after reload', async () => {
+  const timing = await import('./quran-timing.js?offline');
+  const { QURAN_RECITERS, buildSurahAudioUrl } = await import('./quran-reciters.js');
+  const urls = new Set();
+  for (const r of QURAN_RECITERS) for (const rec of r.recordings) {
+    const url = buildSurahAudioUrl(rec, 1);
+    assert.ok(url.startsWith('https://cdn.mp3quran.net/audio/'));
+    assert.ok(!urls.has(url));
+    urls.add(url);
+  }
+  const oldCaches = Object.getOwnPropertyDescriptor(globalThis, 'caches');
+  const oldFetch = globalThis.fetch;
+  let requests = 0;
+  try {
+    globalThis.fetch = async () => { requests++; throw Error('offline'); };
+    globalThis.caches = { open: async name => ({
+      match: async url => name === timing.reciterCacheName && url === timing.timingUrl('112', 1)
+        ? Response.json([{ayah:1,start_time:0,end_time:2000}]) : undefined
+    }) };
+    const rows = await timing.fetchSurahTimings('112', 1, 1);
+    assert.equal(timing.findActiveAyahAtTime(rows, 900), 1);
+    assert.equal(requests, 0);
+    assert.equal(await timing.fetchSurahTimings('113', 1, 1), null);
+    assert.equal(await timing.fetchSurahTimings('112', 2, 1), null);
+    assert.equal(requests, 2);
+  } finally {
+    globalThis.fetch = oldFetch;
+    if (oldCaches) Object.defineProperty(globalThis, 'caches', oldCaches);
+    else delete globalThis.caches;
+  }
+});
+
 test('Phase 03.5.4.2: quran-timing validation, binary search, dedupe/cache, highlight toggle & SW 91', async () => {
   const {
     validateSurahTimings,
@@ -3627,4 +3720,377 @@ test('Phase 03.5.4.2.2.1: shared-page targetSurah identity & state-specific fami
   assert.ok(appJs.includes('targetSurah: n, explicitTarget: isExplicitTarget'));
   assert.ok(appJs.includes("st === 'playing'") && appJs.includes("iconSvg('refresh', '', 'ap-spin')") && appJs.includes("iconSvg('refresh')"));
   assert.ok(swSrc.includes("const SW_VERSION = 'development-94';") && buildSrc.includes('development-94'));
+});
+
+test('Phase 03.5.4.2.3: family-ayah-timings schema, 35-ayah coverage, repeated-interval & overlap validation', async () => {
+  const { FAMILY_AYAH_TIMINGS, validateFamilyAyahTimings } = await import('./family-ayah-timings.js');
+  const entry = FAMILY_AYAH_TIMINGS['fatihah-baqarah'];
+  assert.equal(entry.recordingId, 'fatihah-baqarah');
+  assert.equal(entry.status, 'verified');
+  assert.equal(entry.ayahs.length, 35);
+  assert.equal(validateFamilyAyahTimings(entry).ok, true);
+
+  // Repeated intervals supported when non-overlapping and ordered
+  const withRepeat = {
+    ...entry,
+    status: 'verified',
+    excludedRegions: [],
+    ayahs: entry.ayahs.map((a, idx) => ({
+      ...a,
+      status: 'verified',
+      startMs: idx * 10000,
+      endMs: idx * 10000 + 4000,
+      intervals: idx === 10
+        ? [{ startMs: 100000, endMs: 104000 }, { startMs: 105000, endMs: 108000 }]
+        : [{ startMs: idx * 10000, endMs: idx * 10000 + 4000 }]
+    }))
+  };
+  assert.equal(validateFamilyAyahTimings(withRepeat).ok, true);
+
+  // Rejects overlapping intervals and duration overflow
+  const badOverlap = {
+    ...withRepeat,
+    ayahs: withRepeat.ayahs.map((a, idx) => idx === 1 ? { ...a, intervals: [{ startMs: 3000, endMs: 9000 }] } : a)
+  };
+  assert.equal(validateFamilyAyahTimings(badOverlap).ok, false);
+});
+
+test('Phase 03.5.4.2.3-A: verified rows, hardened validator rejections & dev-tools exclusion', async () => {
+  const [{ FAMILY_AYAH_TIMINGS, validateFamilyAyahTimings }, buildSrc, swSrc] = await Promise.all([
+    import('./family-ayah-timings.js'),
+    readFile('build.mjs', 'utf8'),
+    readFile('sw.js', 'utf8')
+  ]);
+
+  const entry = FAMILY_AYAH_TIMINGS['fatihah-baqarah'];
+  assert.equal(entry.status, 'verified');
+  assert.equal(entry.excludedRegions.length, 2);
+  assert.ok(entry.ayahs.every((a) => a.status === 'verified' && a.intervals.length === 1));
+
+  // Build valid verified base without excluded-region overlap
+  const verifiedBase = {
+    ...entry,
+    status: 'verified',
+    ayahs: entry.ayahs.map((a, idx) => {
+      const startMs = idx < 7 ? idx * 5000 : 50000 + (idx - 7) * 10000;
+      const endMs = startMs + 4000;
+      return { ...a, status: 'verified', startMs, endMs, intervals: [{ startMs, endMs }] };
+    })
+  };
+  assert.equal(validateFamilyAyahTimings(verifiedBase).ok, true);
+
+  // Rejects verified recording with unverified row
+  const badUnverifiedRow = {
+    ...verifiedBase,
+    ayahs: verifiedBase.ayahs.map((a, idx) => idx === 0 ? { ...a, status: 'needs_review' } : a)
+  };
+  assert.equal(validateFamilyAyahTimings(badUnverifiedRow).ok, false);
+
+  // Rejects verified recording with empty intervals
+  const badEmptyIntervals = {
+    ...verifiedBase,
+    ayahs: verifiedBase.ayahs.map((a, idx) => idx === 3 ? { ...a, intervals: [], startMs: null, endMs: null } : a)
+  };
+  assert.equal(validateFamilyAyahTimings(badEmptyIntervals).ok, false);
+
+  // Rejects reversed chronological order
+  const badReversed = {
+    ...verifiedBase,
+    ayahs: verifiedBase.ayahs.map((a, idx) => {
+      if (idx === 1) return { ...a, startMs: 12000, endMs: 15000, intervals: [{ startMs: 12000, endMs: 15000 }] };
+      if (idx === 2) return { ...a, startMs: 7000, endMs: 9000, intervals: [{ startMs: 7000, endMs: 9000 }] };
+      return a;
+    })
+  };
+  assert.equal(validateFamilyAyahTimings(badReversed).ok, false);
+
+  // Rejects overlap with excludedRegions (e.g. 39000..43000)
+  const badExcludedOverlap = {
+    ...verifiedBase,
+    ayahs: verifiedBase.ayahs.map((a, idx) => idx === 6
+      ? { ...a, startMs: 36000, endMs: 40000, intervals: [{ startMs: 36000, endMs: 40000 }] }
+      : a)
+  };
+  assert.equal(validateFamilyAyahTimings(badExcludedOverlap).ok, false);
+
+  // Only reviewed data and runtime ship with the app.
+  assert.equal(buildSrc.includes('dev-tools'), false);
+  assert.equal(swSrc.includes('dev-tools'), false);
+  for (const file of ['family-ayah-timings.js', 'family-sync.js']) {
+    assert.ok(buildSrc.includes(file) && swSrc.includes(file));
+  }
+});
+
+test('Phase 03.5.4.2.3-B: hardened validator (spec mismatch, exclusions, unsorted repeats, primary fields) & editor reliability', async () => {
+  const [{ FAMILY_AYAH_TIMINGS, validateFamilyAyahTimings }, editorJs] = await Promise.all([
+    import('./family-ayah-timings.js'),
+    readFile('dev-tools/timing-editor.js', 'utf8')
+  ]);
+  const base = FAMILY_AYAH_TIMINGS['fatihah-baqarah'];
+  assert.equal(validateFamilyAyahTimings(base).ok, true);
+
+  // Mismatched recordingId / file / duration
+  assert.equal(validateFamilyAyahTimings({ ...base, recordingId: 'unknown-rec' }).ok, false);
+  assert.equal(validateFamilyAyahTimings({ ...base, file: 'wrong.mp3' }).ok, false);
+  assert.equal(validateFamilyAyahTimings({ ...base, durationMs: 999999 }).ok, false);
+
+  // Incomplete or overlapping exclusions
+  assert.equal(validateFamilyAyahTimings({
+    ...base,
+    excludedRegions: [{ kind: 'ameen', label: 'آمين', startMs: null, endMs: 43000 }]
+  }).ok, false);
+  assert.equal(validateFamilyAyahTimings({
+    ...base,
+    excludedRegions: [{ kind: '', label: '', startMs: 39000, endMs: 41000 }]
+  }).ok, false);
+  assert.equal(validateFamilyAyahTimings({
+    ...base,
+    excludedRegions: [
+      { kind: 'ameen', label: 'آمين', startMs: 39000, endMs: 43000 },
+      { kind: 'bismillah', label: 'بسملة', startMs: 42000, endMs: 47000 }
+    ]
+  }).ok, false);
+
+  // Unsorted repeated intervals within an ayah
+  assert.equal(validateFamilyAyahTimings({
+    ...base,
+    ayahs: base.ayahs.map((a, idx) => idx === 1
+      ? { ...a, startMs: 4000, endMs: 6000, intervals: [{ startMs: 4000, endMs: 6000 }, { startMs: 3000, endMs: 3500 }] }
+      : a)
+  }).ok, false);
+
+  // Inconsistent primary fields
+  assert.equal(validateFamilyAyahTimings({
+    ...base,
+    ayahs: base.ayahs.map((a, idx) => idx === 0 ? { ...a, startMs: 123 } : a)
+  }).ok, false);
+  assert.equal(validateFamilyAyahTimings({
+    ...FAMILY_AYAH_TIMINGS.naml,
+    ayahs: FAMILY_AYAH_TIMINGS.naml.ayahs.map((a, idx) => idx === 0 ? { ...a, startMs: 100, endMs: null } : a)
+  }).ok, false);
+
+  // Editor reliability constructs
+  assert.ok(editorJs.includes('AbortController') && editorJs.includes('decodeToken'));
+  assert.ok(editorJs.includes('computeWindowPeaks') && editorJs.includes('downgradeEditedVerifiedRow'));
+  assert.ok(editorJs.includes('data-preview-start') && editorJs.includes('data-preview-end'));
+  assert.ok(editorJs.includes('data-preview-iv') && editorJs.includes('data-loop-iv'));
+  assert.ok(editorJs.includes('window.confirm'));
+  assert.ok(editorJs.includes('isRecoverableDraftStructure'));
+  assert.ok(editorJs.includes('previewAccumAudioSec') && editorJs.includes('previewSegmentStartCtx'));
+  assert.ok(editorJs.includes('#te-recover-restore-btn') && editorJs.includes('#te-recover-save-btn') && editorJs.includes('#te-recover-cancel-btn'));
+  // Ensure getViewRange() is captured before stopBufferPreview() on canvas click
+  const clickIdx = editorJs.indexOf('canvas.onclick = e =>');
+  const viewIdx = editorJs.indexOf('getViewRange()', clickIdx);
+  const stopIdx = editorJs.indexOf('stopBufferPreview()', clickIdx);
+  assert.ok(clickIdx !== -1 && viewIdx > clickIdx && stopIdx > viewIdx);
+});
+
+test('Phase 03.5.4.2.3-C.2: hardened draft structure & storageBlocked on write failure / cancel', async () => {
+  const editorJs = await readFile('dev-tools/timing-editor.js', 'utf8');
+  assert.ok(editorJs.includes('for (const ex of parsed.excludedRegions)'));
+  assert.ok(editorJs.includes('for (const iv of row.intervals)'));
+  const catchIdx = editorJs.indexOf('catch (err)');
+  assert.ok(editorJs.indexOf('storageBlocked = true;', catchIdx) > catchIdx);
+  const cancelIdx = editorJs.indexOf("$('#te-recover-cancel-btn').onclick");
+  assert.ok(editorJs.indexOf('storageBlocked = true;', cancelIdx) > cancelIdx);
+});
+
+test('Phase 03.5.4.2.3-H: production grandfather live ayah sync across all 35 rows, gaps, exclusions & preview isolation', async () => {
+  const [{ FAMILY_AYAH_TIMINGS }, { findActiveFamilyAyah }, appJs, buildSrc, swSrc, indexHtml] = await Promise.all([
+    import('./family-ayah-timings.js'),
+    import('./family-sync.js'),
+    readFile('app.js', 'utf8'),
+    readFile('build.mjs', 'utf8'),
+    readFile('sw.js', 'utf8'),
+    readFile('index.html', 'utf8')
+  ]);
+
+  const entry = FAMILY_AYAH_TIMINGS['fatihah-baqarah'];
+  assert.equal(entry.ayahs.length, 35);
+
+  for (let i = 0; i < entry.ayahs.length; i++) {
+    const row = entry.ayahs[i];
+    const mid = Math.floor((row.startMs + row.endMs) / 2);
+    assert.deepEqual(findActiveFamilyAyah(entry, row.startMs), { surah: row.surah, ayah: row.ayah });
+    assert.deepEqual(findActiveFamilyAyah(entry, mid), { surah: row.surah, ayah: row.ayah });
+    assert.notDeepEqual(findActiveFamilyAyah(entry, row.endMs), { surah: row.surah, ayah: row.ayah });
+  }
+
+  // Exclusions and post-final silence return null
+  assert.equal(findActiveFamilyAyah(entry, 40000), null);
+  assert.equal(findActiveFamilyAyah(entry, 45000), null);
+  assert.equal(findActiveFamilyAyah(entry, 532640), null);
+  assert.equal(findActiveFamilyAyah(entry, 533100), null);
+
+  // Gap between 2:1 and 2:2 returns null
+  assert.equal(findActiveFamilyAyah(entry, 53400), null);
+
+  assert.ok(appJs.includes("from './family-sync.js'"));
+  assert.equal(Object.values(FAMILY_AYAH_TIMINGS).flatMap(e => e.ayahs).length, 69);
+  for (const e of Object.values(FAMILY_AYAH_TIMINGS)) {
+    assert.equal(e.status, 'verified');
+    assert.ok(e.ayahs.every(row => row.status === 'verified'));
+  }
+  for (const src of [appJs, buildSrc, swSrc, indexHtml]) {
+    assert.equal(src.includes('family-sync-preview'), false);
+    assert.equal(src.includes('devFamilySync'), false);
+  }
+});
+
+test('H.1: visible bounds and tall ayah start', async () => {
+  const { followOffset } = await import('./family-sync.js');
+  const { computeReaderBounds } = await import('./quran-reader.js');
+  for (const [height, player, header] of [[640,488,64],[844,692,64],[900,784,80]]) {
+    const bounds = computeReaderBounds({viewportHeight:height, headerRect:{bottom:header,height:header},
+      playerRect:{top:player,height:80}, bottomNavRect:{top:height-60,height:60}});
+    for (const [top,h] of [[0,50],[player-30,120],[player+200,height],[150,50]]) {
+      const offset = followOffset({top,bottom:top+h,height:h},bounds);
+      assert.ok(top-offset >= header+12);
+      if (h >= height) assert.equal(top-offset,header+12);
+      else assert.ok(top+h-offset <= player-12);
+      if (top===150) assert.equal(offset,0);
+    }
+  }
+});
+
+test('Practice boundaries stay within the selected family recording and surah', async () => {
+  const { familyRangeEnd } = await import('./family-sync.js');
+  assert.equal(familyRangeEnd('grandfather-recitation.mp3',2,6),109.9);
+  assert.equal(familyRangeEnd('grandfather-recitation.mp3',2,29),null);
+  assert.equal(familyRangeEnd('grandfather-naml.mp3',27,67),null);
+  assert.equal(familyRangeEnd('grandfather-waqiah.m4a',56,96),81.8);
+  assert.equal(familyRangeEnd('grandfather-saffat.m4a',37,102),49.58);
+  assert.equal(familyRangeEnd('grandfather-saffat.m4a',108,3),107.76);
+  assert.equal(familyRangeEnd('grandfather-saffat.m4a',1,3),null);
+});
+
+test('03.5.4.3: selected ayah resolves to the matching recording and first interval only', async () => {
+  const { familyAyahStart, findActiveFamilyAyah } = await import('./family-sync.js');
+  const { FAMILY_AYAH_TIMINGS } = await import('./family-ayah-timings.js');
+  for (const entry of Object.values(FAMILY_AYAH_TIMINGS)) {
+    for (const { surah, ayah, intervals } of entry.ayahs) {
+      const start = familyAyahStart(surah, ayah);
+      assert.equal(start.file, entry.file);
+      assert.equal(start.initialTime, intervals[0].startMs / 1000);
+      assert.deepEqual(findActiveFamilyAyah(entry, Math.round(start.initialTime * 1000)), { surah, ayah });
+    }
+  }
+  for (const [s, a] of [[2,29],[27,60],[27,67],[37,110],[56,82],[108,4],[3,1]]) {
+    assert.equal(familyAyahStart(s,a), null);
+  }
+});
+
+test('Saffat and Kawthar preview covers repeats, joined verses, basmala and outro', async () => {
+  const { FAMILY_AYAH_TIMINGS, validateFamilyAyahTimings } = await import('./family-ayah-timings.js');
+  const { findActiveFamilyAyah } = await import('./family-sync.js');
+  const entry = FAMILY_AYAH_TIMINGS['saffat-kawthar'];
+  assert.equal(validateFamilyAyahTimings(entry).intervalCount, 14);
+  const at = ms => findActiveFamilyAyah(entry, ms);
+  for (const [i, ms] of [820,8500,13800,18860,50320,56600,61640,70240,77520,82420,86920,95600,100100,103520].entries()) {
+    assert.deepEqual(at(ms), i < 11 ? {surah:37, ayah:99+i} : {surah:108, ayah:i-10});
+  }
+  for (const ms of [24000,27200,29000,39000,49000]) assert.equal(at(ms).ayah, 102);
+  assert.equal(at(61639).ayah, 104);
+  for (const ms of [0,819,49580,90900,91260,94000,95599,107760,109000]) assert.equal(at(ms), null);
+});
+
+test('Waqiah preview follows the original audio from 56:83 through 56:96', async () => {
+  const { FAMILY_AYAH_TIMINGS, validateFamilyAyahTimings } = await import('./family-ayah-timings.js');
+  const { findActiveFamilyAyah } = await import('./family-sync.js');
+  const entry = FAMILY_AYAH_TIMINGS.waqiah;
+  assert.equal(validateFamilyAyahTimings(entry).intervalCount, 14);
+  const at = ms => findActiveFamilyAyah(entry, ms);
+  for (const [i, ms] of [0,3880,8720,15620,21980,28960,35500,42740,50460,55380,64500,68140,71320,76820].entries()) {
+    assert.deepEqual(at(ms), { surah: 56, ayah: 83 + i });
+    assert.equal(at(ms - 1)?.ayah ?? null, i === 1 ? 83 : null);
+  }
+  assert.equal(at(63000).ayah, 92);
+  assert.equal(at(81800), null);
+});
+
+test('Naml preview: six ayahs, repeats, page turn and silence', async () => {
+  const { FAMILY_AYAH_TIMINGS, validateFamilyAyahTimings } = await import('./family-ayah-timings.js');
+  const { findActiveFamilyAyah } = await import('./family-sync.js');
+  const entry = FAMILY_AYAH_TIMINGS.naml;
+  assert.equal(validateFamilyAyahTimings(entry).intervalCount, 6);
+  const at = ms => findActiveFamilyAyah(entry, ms);
+  for (const [i, start] of [200,32120,53960,77820,102260,115240].entries()) {
+    assert.equal(at(start - 1), null);
+    assert.deepEqual(at(start), { surah: 27, ayah: 61 + i });
+    assert.equal(at(entry.ayahs[i].endMs), null);
+  }
+  for (const t of [11000,13000,21000,25000]) assert.equal(at(t).ayah, 61);
+  assert.equal(at(127900), null);
+});
+
+test('H.1: four timed transitions, follow switch, external highlight ownership', async () => {
+  const quran = JSON.parse(await readFile(QURAN_DATASET_FILE,'utf8'));
+  const events = {}, active = new Set(), sheet = {classList:{add(){},remove(){}}};
+  const nodes = new Map();
+  for(const ch of quran.slice(0,2)) for(const a of ch.ayahs) {
+    const id = 'verse-'+ch.number+'-'+a.numberInSurah;
+    nodes.set(id,{page:a.page-1,closest:()=>sheet,classList:{
+      add:()=>active.add(id),remove:()=>active.delete(id),contains:()=>active.has(id)
+    }});
+  }
+  const audio = {dataset:{},currentSrc:'/grandfather-recitation.mp3',currentTime:0,paused:false,
+    addEventListener:(k,f)=>{events[k]=f}};
+  const location = {search:'',hash:'#recitations/2/0',replace(h){this.hash=h}};
+  let button,bar;
+  const document = {
+    querySelector:()=>({appendChild(el){bar=el}}),
+    createElement:()=>({}),
+    getElementById(id){
+      if(id==='audio') return audio;
+      if(id==='family-sync-bar') return bar;
+      if(id==='qr-mode-highlight'||id==='qr-follow-pages') return {getAttribute:()=>'true'};
+      if(id==='family-autofollow') return {addEventListener:(k,f)=>{button=()=>f({currentTarget:{setAttribute(){}}})}};
+      const node=nodes.get(id);
+      if(location.hash.startsWith('#quran/')) return id==='verse-'+location.hash.slice(7).replace('/','-') ? node : null;
+      return node && location.hash.endsWith('/'+node.page) ? node : null;
+    }
+  };
+  const env={document,location,window:{addEventListener(){}},sessionStorage:{getItem:()=>null,setItem(){}},
+    ResizeObserver:class{observe(){}},requestAnimationFrame:()=>1,cancelAnimationFrame(){}};
+  const saved = Object.getOwnPropertyDescriptors(globalThis);
+  try {
+    Object.assign(globalThis,env,{fetch:async()=>({json:async()=>quran})});
+    const { initFamilySync } = await import('./family-sync.js');
+    initFamilySync(quran);
+    await new Promise(r=>setImmediate(r));
+    for(const [i,[start,verse]] of [[47.46,1],[97.88,6],[243.62,17],[409.32,25]].entries()){
+      for(let step=-30;step<=10;step++){
+        audio.currentTime=start+step/10;
+        events.timeupdate();
+        assert.equal(location.hash,'#recitations/2/'+(step<0?i:i+1));
+        if(step>0) assert.deepEqual([...active],['verse-2-'+verse]);
+      }
+    }
+    button();
+    location.hash='#recitations/2/0';
+    events.timeupdate();
+    assert.equal(location.hash,'#recitations/2/0');
+    assert.equal(active.size,0);
+    button();
+    events.timeupdate();
+    assert.deepEqual([...active],['verse-2-25']);
+    location.hash='#quran/1/1';
+    audio.currentTime=1;
+    events.timeupdate();
+    assert.deepEqual([...active],['verse-1-1']);
+    audio.currentTime=48;
+    events.timeupdate();
+    assert.equal(location.hash,'#quran/2/1');
+    events.timeupdate();
+    assert.deepEqual([...active],['verse-2-1']);
+    active.add('external');
+    audio.currentSrc='/001.mp3';
+    events.timeupdate();
+    assert.deepEqual([...active],['external']);
+  } finally {
+    for(const k of [...Object.keys(env),'fetch']) {
+      if(saved[k]) Object.defineProperty(globalThis,k,saved[k]);
+      else delete globalThis[k];
+    }
+  }
 });

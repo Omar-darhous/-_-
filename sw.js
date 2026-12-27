@@ -6,10 +6,12 @@ const mediaPrefix = 'sadaqah-media-' + scope + '-';
 const mediaCacheName = mediaPrefix + 'v1';
 
 const assets = [
+  ...[9, 12, 30, 31, 51, 53, 54, 76, 81, 92, 102, 103, 106, 109, 112, 113, 114, 118, 119, 121, 122, 123, 125, 133, 241, 288, 320, 332, 10912, 10924].map(id => `basmalas/${id}.wav`),
   './',
   'index.html',
   'app.js',
   'audio-player.js',
+  'family-sync.js', 'family-ayah-timings.js', 'basmala.wav',
   'recitation-progress.js',
   'recitation-share.js',
   'ramadan-video.js',
@@ -49,6 +51,7 @@ const assets = [
   'quran-reciters.js',
   'quran-listening.js',
   'quran-timing.js',
+  'quran-downloads.js',
   'manifest-builder.js',
   'install.js',
   'manifest-fallback.webmanifest',
@@ -127,15 +130,30 @@ function parseByteRange(rangeHeader, totalSize) {
   return { start, end };
 }
 
-async function serveCachedMedia(request, canonicalUrl, fallbackType) {
+async function serveCachedMedia(request, canonicalUrl, fallbackType, cacheName = mediaCacheName) {
   let cached = null;
   try {
-    const cache = await caches.open(mediaCacheName);
+    const cache = await caches.open(cacheName);
     cached = await cache.match(canonicalUrl, { ignoreVary: true });
   } catch {
     cached = null;
   }
 
+  // The 1967 Fatiha carries an Info frame from a much longer source.
+  // Only ignore that precise stale tag, never alter the stored MP3 or audio frames.
+  if (canonicalUrl === 'https://cdn.mp3quran.net/audio/muhammad-minshawi/r4/001.mp3') {
+    try {
+      const original = cached || await fetch(canonicalUrl, { credentials: 'omit' });
+      if (original.status === 200) {
+        const bytes = new Uint8Array(await original.arrayBuffer());
+        const stale = [73,110,102,111,0,0,0,15,0,1,33,84,2,138,255,64];
+        if (bytes.length === 1232162 && stale.every((v, i) => bytes[25926 + i] === v)) {
+          bytes.fill(0, 25926, 25930);
+        }
+        cached = new Response(bytes, { headers: { 'Content-Type': 'audio/mpeg' } });
+      }
+    } catch { cached = null; }
+  }
   if (cached && cached.status === 200) {
     const contentType = cached.headers.get('Content-Type') || fallbackType || 'application/octet-stream';
     const blob = await cached.blob();
@@ -197,7 +215,7 @@ async function serveCachedMedia(request, canonicalUrl, fallbackType) {
 self.addEventListener('install', event => {
   event.waitUntil(
     caches.open(shell)
-      .then(cache => cache.addAll(assets.map(url => new Request(url, { cache: 'reload' }))))
+      .then(cache => cache.addAll([...assets, ...knownHeroImages].map(url => new Request(url, { cache: 'reload' }))))
   );
 });
 
@@ -230,6 +248,12 @@ self.addEventListener('fetch', event => {
 
   const url = new URL(event.request.url);
   const canonicalUrl = url.origin + url.pathname;
+
+  if (url.origin === 'https://cdn.mp3quran.net' && !url.search &&
+      url.pathname.startsWith('/audio/') && url.pathname.endsWith('.mp3')) {
+    event.respondWith(serveCachedMedia(event.request, canonicalUrl, 'audio/mpeg', 'quran-downloads-v1-' + scope));
+    return;
+  }
 
   if (knownMedia.has(canonicalUrl)) {
     event.respondWith(serveCachedMedia(event.request, canonicalUrl, knownMedia.get(canonicalUrl)));

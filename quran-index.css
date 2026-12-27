@@ -2,6 +2,34 @@
    Phase 03.2 — Premium Quran Index & Navigation (#quran)
    ========================================================================== */
 
+.qi-library {
+  scroll-margin-block-start: 96px;
+  border: 1px solid rgba(190,155,70,.5);
+  background: rgba(126,110,46,.06);
+  border-radius: 16px;
+  padding: 14px 18px;
+  font-family: var(--font-ui);
+}
+.qi-library summary { font-weight: 700; cursor: pointer; }
+.qi-library summary svg { vertical-align: middle; margin-inline: 5px; }
+.qi-library-tools { display: flex; flex-wrap: wrap; gap: 10px; margin-block: 14px; }
+.qi-library :is(select,input,button) {
+  font: inherit; color: inherit; background: transparent;
+  border: 1px solid rgba(190,155,70,.6);
+  border-radius: 10px; min-height: 42px; padding: 6px 12px;
+}
+.qi-library :is(select,input) { min-width: 0; flex: 1 1 230px; }
+.qi-library option { color: #102f26; background: #fffdf6; }
+.qi-library button { cursor: pointer; font-weight: 600; }
+.qi-library button:disabled { opacity: .55; cursor: default; }
+.qi-library button:hover:not(:disabled) { background: rgba(190,155,70,.16); }
+.qi-library button[data-bulk] { background: #174c3c; color: white; }
+.qi-library p { margin-block: 8px; }
+.qi-library ul { max-height: 48dvh; overflow: auto; margin: 8px 0 0; padding: 0; }
+.qi-library li { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 12px 2px; border-top: 1px solid rgba(190,155,70,.25); }
+.qi-library li div { flex: 1 1 140px; font-weight: 700; }
+.qi-library li small { display: block; font-weight: 400; opacity: .85; }
+.oc-actions a.oc-btn-secondary { text-decoration: none; }
 .qi-wrap {
   max-width: 1160px;
   margin: 0 auto 36px;
@@ -306,6 +334,7 @@
 }
 
 .qi-card {
+  scroll-margin-block: 96px;
   display: flex;
   align-items: center;
   justify-content: space-between;

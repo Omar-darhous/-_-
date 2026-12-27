@@ -1,12 +1,16 @@
 import http from 'node:http';
 import {createReadStream} from 'node:fs';
-import {stat} from 'node:fs/promises';
+import {stat, readFile} from 'node:fs/promises';
 import path from 'node:path';
 import {parseByteRange} from './offline-media.js';
 import {buildSeasonalManifest} from './manifest-builder.js';
+import { QURAN_RECITERS } from './quran-reciters.js';
 
 const root = process.env.SERVE_DIR ? path.resolve(process.cwd(), process.env.SERVE_DIR) : process.cwd();
 const allowed = new Set([
+  'quran-downloads.js',
+  ...QURAN_RECITERS.flatMap(r => r.recordings.map(rec => `basmalas/${rec.id}.wav`)),
+  'family-sync.js', 'family-ayah-timings.js', 'basmala.wav',
   'grandfather-waqiah.m4a',
   'grandfather-saffat.m4a',
   'grandfather-ramadan.mp4',
@@ -93,10 +97,16 @@ const allowed = new Set([
   'icon-192.png',
   'icon-512.png'
 ]);
+const devOnlyAllowed = new Set([
+  'dev-tools/timing-editor.html',
+  'dev-tools/timing-editor.js',
+  'dev-tools/timing-editor.css',
+]);
 const types = {
   '.m4a': 'audio/mp4',
   '.mp4': 'video/mp4',
   '.mp3': 'audio/mpeg',
+  '.wav': 'audio/wav',
   '.webmanifest': 'application/manifest+json',
   '.png': 'image/png',
   '.webp': 'image/webp',
@@ -114,7 +124,8 @@ export function createAppServer(baseDir = root, { nowProvider = () => Date.now()
         res.writeHead(405);
         return res.end('Method not allowed');
       }
-      const pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
+      const reqUrl = new URL(req.url, 'http://localhost');
+      const pathname = decodeURIComponent(reqUrl.pathname);
       // Dynamically serve seasonal manifest ignoring query params so previews never affect manifest identity.
       if (pathname === '/manifest.webmanifest') {
         const { json, maxAgeSec } = buildSeasonalManifest(nowProvider());
@@ -146,7 +157,9 @@ export function createAppServer(baseDir = root, { nowProvider = () => Date.now()
         return createReadStream(fbFile).pipe(res);
       }
       const file = path.resolve(baseDir, '.' + (pathname === '/' ? '/index.html' : pathname));
-      if (!file.startsWith(baseDir + path.sep) || !allowed.has(path.relative(baseDir, file))) {
+      const rel = path.relative(baseDir, file).replace(/\\/g, '/');
+      const isDevRoot = path.resolve(baseDir) === path.resolve(process.cwd()) && !process.env.SERVE_DIR;
+      if (!file.startsWith(baseDir + path.sep) || (!allowed.has(rel) && !(isDevRoot && devOnlyAllowed.has(rel)))) {
         res.writeHead(404);
         return res.end('Not found');
       }

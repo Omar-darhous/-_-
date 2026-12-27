@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>محرر مواقيت تلاوات جدي — أداة مطوّر محلية</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./timing-editor.css">
+</head>
+<body>
+  <header class="te-header">
+    <div>
+      <h1>محرر مواقيت تلاوات جدي (أداة مطوّر محلية)</h1>
+      <p class="te-sub">لا يُدرج في البناء النهائي · يحفظ المسودات محليًا ولا يعتمد التوقيت تلقائيًا</p>
+    </div>
+    <div class="te-header-actions">
+      <label class="te-select-wrap">
+        <span>التسجيل:</span>
+        <select id="te-recording-select"></select>
+      </label>
+      <button type="button" id="te-export-btn" class="te-btn te-btn-gold">تصدير JSON</button>
+      <label class="te-btn te-btn-ghost te-file-label">
+        <span>استيراد JSON</span>
+        <input type="file" id="te-import-input" accept="application/json,.json" hidden>
+      </label>
+      <button type="button" id="te-reset-btn" class="te-btn te-btn-danger">إعادة للبذور</button>
+    </div>
+  </header>
+
+  <main class="te-main">
+    <div id="te-editor-notice" class="te-notice" role="alert" hidden>
+      <span id="te-editor-notice-text"></span>
+      <div class="te-group">
+        <button type="button" id="te-retry-storage-btn" class="te-btn" hidden>إعادة المحاولة</button>
+        <button type="button" id="te-recover-restore-btn" class="te-btn" hidden>استعادة المسودة المحفوظة</button>
+        <button type="button" id="te-recover-save-btn" class="te-btn te-btn-gold" hidden>حفظ التعديلات الحالية</button>
+        <button type="button" id="te-recover-cancel-btn" class="te-btn" hidden>إلغاء</button>
+      </div>
+    </div>
+    <section class="te-card te-player-card">
+      <div class="te-wave-head">
+        <span id="te-time-display" dir="ltr" class="te-mono">00:00.000 / 00:00.000</span>
+        <span id="te-hover-time" dir="ltr" class="te-muted te-mono"></span>
+        <span id="te-wave-window" dir="ltr" class="te-muted te-mono"></span>
+        <span id="te-wave-status" class="te-muted">جارٍ تحميل الموجة الصوتية…</span>
+      </div>
+      <canvas id="te-waveform" width="1100" height="150" aria-label="الموجة الصوتية للتلاوة"></canvas>
+      <input type="range" id="te-seek" min="0" max="1000" value="0" aria-label="موضع التشغيل" dir="ltr">
+      <div class="te-transport">
+        <div class="te-group">
+          <button type="button" id="te-play-btn" class="te-btn te-btn-gold">تشغيل</button>
+          <button type="button" id="te-preview-btn" class="te-btn">معاينة الآية</button>
+          <button type="button" id="te-loop-btn" class="te-btn" aria-pressed="false">تكرار الآية</button>
+        </div>
+        <div class="te-group" dir="ltr" aria-label="تكبير الموجة">
+          <button type="button" class="te-btn te-zoom-btn" data-zoom="0" aria-pressed="true">Full</button>
+          <button type="button" class="te-btn te-zoom-btn" data-zoom="30" aria-pressed="false">30s</button>
+          <button type="button" class="te-btn te-zoom-btn" data-zoom="10" aria-pressed="false">10s</button>
+          <button type="button" class="te-btn te-zoom-btn" data-zoom="5" aria-pressed="false">5s</button>
+        </div>
+        <div class="te-group" dir="ltr">
+          <button type="button" class="te-btn te-speed-btn" data-speed="0.5" aria-pressed="false">0.5x</button>
+          <button type="button" class="te-btn te-speed-btn" data-speed="0.75" aria-pressed="false">0.75x</button>
+          <button type="button" class="te-btn te-speed-btn" data-speed="1" aria-pressed="true">1x</button>
+        </div>
+      </div>
+      <audio id="te-audio" preload="auto"></audio>
+    </section>
+
+    <section class="te-grid">
+      <div class="te-card te-ayah-editor">
+        <div class="te-ayah-nav">
+          <button type="button" id="te-prev-ayah" class="te-btn">الآية السابقة</button>
+          <strong id="te-ayah-heading">—</strong>
+          <button type="button" id="te-next-ayah" class="te-btn">الآية التالية</button>
+        </div>
+        <blockquote id="te-ayah-text" class="te-quran-text"></blockquote>
+
+        <div class="te-row-status">
+          <label>
+            <span>حالة التحقق للآية:</span>
+            <select id="te-row-status">
+              <option value="needs_review">needs_review (بانتظار المراجعة)</option>
+              <option value="verified">verified (تم التحقق يدويًا)</option>
+              <option value="unverified_pending_alignment">unverified_pending_alignment</option>
+            </select>
+          </label>
+          <button type="button" id="te-add-interval" class="te-btn">+ إضافة تكرار</button>
+        </div>
+
+        <div id="te-intervals-list" class="te-intervals"></div>
+      </div>
+
+      <aside class="te-card te-sidebar">
+        <h2>المقاطع المستثناة</h2>
+        <p class="te-muted">مثل آمين وبسملة البقرة — لا تُظلّل وتُمنع تداخلاتها.</p>
+        <div id="te-exclusions-list" class="te-exclusions"></div>
+        <button type="button" id="te-add-exclusion" class="te-btn">+ إضافة استثناء</button>
+
+        <h2>حالة التحقق الشامل</h2>
+        <div id="te-validation-banner" class="te-validation" role="status"></div>
+
+        <h2>قائمة الآيات (<span id="te-ayah-count">0</span>)</h2>
+        <div id="te-ayah-list" class="te-ayah-list"></div>
+      </aside>
+    </section>
+  </main>
+
+  <script type="module" src="./timing-editor.js"></script>
+</body>
+</html>

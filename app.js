@@ -1,3 +1,6 @@
+import { initFamilySync, familyAyahStart, familyRangeEnd, revealPlayingAyah } from './family-sync.js';
+import { reciterCacheName, timingUrl } from './quran-timing.js';
+import { mountDownloads, saveSurah, pendingDownloads, downloadInventory } from './quran-downloads.js';
 function duaCards(items) {
   return `<div class="dua-grid">${items.map(d=>`<article class="content-card"><span class="eyebrow">${d.label}</span><p class="arabic">${d.text}</p><small>${d.source}</small>${d.surah?`<a class="text-link" href="#quran/${d.surah}/${d.ayah}">قراءة الآية في المصحف</a>`:''}</article>`).join('')}</div>`;
 }
@@ -91,8 +94,16 @@ function handleRecitationEnded({ source }) {
     return;
   }
   if (playbackMode === 'continuous') {
-    const next = getNextContinuousReading(reading.id, familyReadings);
+    const available = navigator.onLine ? familyReadings : familyReadings.filter(r =>
+      r.id === reading.id || getOfflineMediaState().filesStatus?.[r.file]);
+    const next = getNextContinuousReading(reading.id, available);
     if (next) {
+      if (activeFamilyPassage?.id === reading.id && $('#family-autofollow')?.getAttribute('aria-pressed') === 'true') {
+        location.replace(`#recitations/${next.surah}/0`);
+      } else if (activeReaderSurah && followQuranPages &&
+          document.querySelector(`.qr-family-body [data-recording="${reading.file}"]`)) {
+        location.replace(`#quran/${next.surah}/${next.first}`);
+      }
       playTrack('./' + next.file, next.title, 'بصوت جدي', { initialTime: 0, forceRestart: true });
     }
   }
@@ -1432,6 +1443,7 @@ async function prepareQuran() {
       onStatus: offlineStatus
     });
     quran = result.chapters;
+    initFamilySync(quran);
     if (result.persisted) reportSaved();
     else offlineStatus('المصحف مفتوح الآن، لكن تعذّر حفظه على الجهاز. تحقق من مساحة التخزين ثم أعد فتح التطبيق.');
     return quran;
@@ -1511,6 +1523,10 @@ function renderReaderSectionsHtml(sections, { target = 0, targetSurah = 0, expli
           <span>${surahAvail ? 'استماع' : 'غير متاح'}</span>
         </button>` : ''}
       </div>
+      ${showListenMini ? `<div class="qr-download">
+        <button type="button" class="qr-btn" data-download-surah="${chapter.number}" hidden></button>
+        <small role="status"></small>
+      </div>` : ''}
       ${familyMatches.map(r => `<details class="qr-family-collapse">
         <summary>
           <span class="qr-family-summary-start">${iconSvg('mic')}<span>تلاوة جدي — ${esc(r.title)}</span></span>
@@ -1673,6 +1689,8 @@ const pendingQuranProgressWrites = new Map();
 let quranProgressRetryInFlight = false;
 let quranPlaybackMode = loadQuranPlaybackMode();
 let ayahHighlightEnabled = loadAyahHighlightEnabled();
+let followQuranPages = true;
+try { followQuranPages = localStorage.getItem('quran-follow-pages') !== 'false'; } catch {}
 let activeHighlightedSurah = null;
 let activeHighlightedAyah = null;
 let ayahTimingRetryTimer = null;
@@ -1699,8 +1717,21 @@ function scheduleTimingRetry(reqSource, recordingId, surah) {
   }, delayMs + 25);
 }
 
+let followTimer;
+function followCurrentAyah() {
+  clearTimeout(followTimer);
+  if (!followQuranPages || !activeHighlightedAyah) return;
+  const el = document.getElementById(`verse-${activeHighlightedSurah}-${activeHighlightedAyah}`);
+  const align = () => {
+    if (followQuranPages && el?.classList.contains('is-playing-ayah')) revealPlayingAyah(el);
+  };
+  requestAnimationFrame(align);
+  followTimer = setTimeout(align, 420);
+}
+window.addEventListener('resize', followCurrentAyah);
+
 function syncAyahHighlight() {
-  if (!activeReaderSurah || !ayahHighlightEnabled) {
+  if (!activeReaderSurah || (!ayahHighlightEnabled && !followQuranPages)) {
     if (activeHighlightedAyah !== null || ayahTimingRetryTimer) clearAyahHighlight();
     return;
   }
@@ -1710,11 +1741,11 @@ function syncAyahHighlight() {
     return;
   }
   const snap = player.getState();
-  if (snap.state !== 'playing' && snap.state !== 'paused' && snap.state !== 'buffering') {
+  if (snap.inBasmala || (snap.state !== 'playing' && snap.state !== 'paused' && snap.state !== 'buffering')) {
     if (activeHighlightedAyah !== null || ayahTimingRetryTimer) clearAyahHighlight();
     return;
   }
-  clearTargetHighlight();
+  if (ayahHighlightEnabled) clearTargetHighlight();
   const expectedCount = getExpectedAyahCount(parsed.surah, quran);
   if (!expectedCount || !document.querySelector(`.qr-ayah[data-surah="${parsed.surah}"]`)) {
     if (activeHighlightedAyah !== null || ayahTimingRetryTimer) clearAyahHighlight();
@@ -1746,6 +1777,17 @@ function syncAyahHighlight() {
   }
   const timeMs = audioEl && Number.isFinite(audioEl.currentTime) ? audioEl.currentTime * 1000 : 0;
   const nextAyah = findActiveAyahAtTime(cached, timeMs);
+  if (nextAyah !== null && followQuranPages && snap.state === 'playing' &&
+      !document.getElementById(`verse-${parsed.surah}-${nextAyah}`) &&
+      location.hash.startsWith('#quran/')) {
+    const hash = `#quran/${parsed.surah}/${nextAyah}`;
+    if (location.hash !== hash) location.replace(hash);
+    return;
+  }
+  if (!ayahHighlightEnabled) {
+    if (activeHighlightedAyah !== null) clearAyahHighlight();
+    return;
+  }
   if (activeHighlightedSurah === parsed.surah && activeHighlightedAyah === nextAyah) return;
   clearAyahHighlight();
   if (nextAyah !== null) {
@@ -1755,6 +1797,7 @@ function syncAyahHighlight() {
       document.querySelector('.qr-sheet.reader')?.classList.add('qr-has-playing-ayah');
       activeHighlightedSurah = parsed.surah;
       activeHighlightedAyah = nextAyah;
+      followCurrentAyah();
     }
   }
 }
@@ -1987,7 +2030,7 @@ function handleQuranProgress({ source, currentTime, duration, completed, reason 
   recordQuranProgressLocked(() => quranProgressMap, payload).then(applySaveResult);
 }
 
-function handleQuranEnded({ source }) {
+async function handleQuranEnded({ source }) {
   const parsed = parseQuranAudioSource(source);
   if (!parsed) return;
   if (quranPlaybackMode === 'repeat') {
@@ -2000,10 +2043,24 @@ function handleQuranEnded({ source }) {
     return;
   }
   if (quranPlaybackMode === 'continuous') {
-    const nextSurah = getAdjacentAvailableSurah(parsed.recording, parsed.surah, +1);
+    let nextSurah = getAdjacentAvailableSurah(parsed.recording, parsed.surah, +1);
+    if (!navigator.onLine && nextSurah !== null) {
+      try {
+        const cache = await caches.open(reciterCacheName);
+        const entries = downloadInventory(await cache.keys(), parsed.recording.id);
+        nextSurah = entries.find(row => row.saved && row.n > parsed.surah)?.n ?? null;
+      } catch { nextSurah = null; }
+      if (playing !== source || player.getState().state !== 'ended' || quranPlaybackMode !== 'continuous') return;
+      if (nextSurah === null) toast('انتهت السور المحفوظة لهذا التسجيل.');
+    }
     if (nextSurah !== null) {
       const nextUrl = buildSurahAudioUrl(parsed.recording, nextSurah);
       if (nextUrl) {
+        if (followQuranPages && activeReaderSurah && location.hash.startsWith('#quran/') &&
+            document.querySelector(`.qr-ayah[data-surah="${parsed.surah}"]`) &&
+            !document.getElementById(`verse-${nextSurah}-1`)) {
+          location.replace(`#quran/${nextSurah}/1`);
+        }
         playTrack(
           nextUrl,
           `${quran[nextSurah - 1].name} (${parsed.recording.label})`,
@@ -2064,6 +2121,18 @@ function showIndex() {
     </section>
     ${resumeHtml}
     ${listenResumeHtml}
+    <details class="qi-library" id="qi-library" ${location.hash === '#quran/downloads' ? 'open' : ''}>
+      <summary>${iconSvg('download')} مكتبة التلاوات بدون إنترنت</summary>
+      <div class="qi-library-tools">
+        <select aria-label="القارئ والتسجيل"><option value="">كل التلاوات المحمّلة</option></select>
+        <input type="search" aria-label="بحث في المكتبة" placeholder="اسم السورة أو رقمها">
+      </div>
+      <p data-summary></p>
+      <button type="button" data-bulk hidden></button>
+      <button type="button" data-cancel hidden>إيقاف التحميل</button>
+      <p role="status"></p>
+      <ul aria-label="سور التسجيل"></ul>
+    </details>
     <div class="qi-controls">
       <label class="qi-search-box">
         <span class="qi-search-icon" aria-hidden="true"><svg class="ds-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span>
@@ -2076,6 +2145,10 @@ function showIndex() {
     <div id="qi-panel" role="tabpanel" aria-labelledby="qi-tab-${quranIndexTab}"></div>
   </div>`;
 
+  mountDownloads($('#qi-library'), quran, activeReciterPref.recordingId, ({reader, recording, n}) => {
+    play(n, { reciterId: reader.id, recordingId: recording.id, forceRestart: true });
+    route(`quran/${n}/1`);
+  });
   const renderSurahCard = s => `<a class="qi-card" href="#quran/${s.number}/1">
     <div class="qi-card-start">
       <span class="qi-oct-badge">${QI_OCTAGON_SVG}<span>${num(s.number)}</span></span>
@@ -2324,6 +2397,12 @@ function showIndex() {
   });
 
   drawPanel();
+  if (location.hash === '#quran/downloads') {
+    const library = $('#qi-library');
+    requestAnimationFrame(() => {
+      if (library?.isConnected) library.scrollIntoView({block:'start', behavior:'instant'});
+    });
+  }
 }
 const QR_ORNAMENT_SVG = `<svg class="qr-surah-ornament" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><rect x="6" y="6" width="16" height="16" rx="1.5"/><rect x="6" y="6" width="16" height="16" rx="1.5" transform="rotate(45 14 14)"/><circle cx="14" cy="14" r="3.2" fill="currentColor" stroke="none"/></svg>`;
 
@@ -2542,7 +2621,7 @@ function bindReaderInteractions(fallbackSurah, fallbackAyah = 1, { getExtraOpenM
   };
 
   const openAyahSheet = (sN, aN, triggerEl) => {
-    const info = getExactAyahCopyData(quran, sN, aN, { origin: location.origin, pathname: location.pathname });
+    const info = getExactAyahCopyData(quran, sN, aN);
     if (!info || !sheetEl) return;
     ayahSheetToken++;
     activeAyah = info;
@@ -2551,7 +2630,84 @@ function bindReaderInteractions(fallbackSurah, fallbackAyah = 1, { getExtraOpenM
     triggerEl?.classList.add('is-selected');
     if (sheetTitle) sheetTitle.textContent = `${info.surahName} · الآية ${num(info.ayah)}`;
     if (sheetMeta) sheetMeta.textContent = `الجزء ${num(info.juz)} · صفحة ${num(info.page)}`;
-    if (sheetPreview) sheetPreview.textContent = info.previewText;
+    if (sheetPreview) sheetPreview.textContent = info.ayahText;
+    const token = ayahSheetToken;
+    const reciter = getReciterById(activeReciterPref.reciterId);
+    const recording = getRecordingForReciter(reciter, activeReciterPref.recordingId);
+    const url = buildSurahAudioUrl(recording, sN);
+    const listen = $('#qr-act-play');
+    const family = $('#qr-act-family');
+    const point = familyAyahStart(sN, aN);
+    const reading = point && familyReadings.find(r => r.file === point.file);
+    const repeat = $('#qr-repeat-enabled');
+    const last = $('#qr-repeat-end');
+    const count = $('#qr-repeat-count');
+    const message = $('#qr-repeat-error');
+    const fields = $('#qr-repeat-fields');
+    const max = getExpectedAyahCount(sN, quran);
+    repeat.checked = false;
+    fields.hidden = true;
+    last.value = last.min = String(aN);
+    last.max = String(max);
+    count.value = '3';
+    message.textContent = '';
+    repeat.onchange = () => {
+      fields.hidden = !repeat.checked;
+      message.textContent = '';
+    };
+    const selection = () => {
+      message.textContent = '';
+      if (!repeat.checked) return { last: aN, count: 1 };
+      if (!last.checkValidity() || !count.checkValidity()) {
+        message.textContent = `اختر آخر آية من ${num(aN)} إلى ${num(max)} وعدد المرات من ٢ إلى ٩٩.`;
+        return null;
+      }
+      return { last: last.valueAsNumber, count: count.valueAsNumber };
+    };
+    family.hidden = !reading;
+    family.innerHTML = iconSvg('mic') + '<span>استمع من هنا بصوت جدي</span>';
+    family.onclick = reading ? () => {
+      const range = selection();
+      if (!range) return;
+      const end = familyRangeEnd(reading.file, sN, range.last);
+      if (end === null) {
+        message.textContent = 'اختر نهاية ضمن الآيات المسجلة بصوت جدي.';
+        return;
+      }
+      closeAyahSheet();
+      playTrack('./' + reading.file, reading.title, 'بصوت جدي', {
+        practice: range.count > 1 ? { end, count: range.count } : null,
+        initialTime: point.initialTime, forceRestart: point.initialTime === 0, skipIntro: true,
+        intro: sN === 1 && aN === 1 ? '' : './basmala.wav'
+      });
+    } : null;
+    const label = `استمع من هنا بصوت ${reciter.shortName}`;
+    listen.disabled = !url;
+    listen.innerHTML = iconSvg('play') + '<span>' + esc(url ? label : 'السورة غير متاحة بصوت ' + reciter.shortName) + '</span>';
+    listen.onclick = async () => {
+      const range = selection();
+      if (!range) return;
+      listen.disabled = true;
+      sheetFeedback.textContent = 'جارٍ تحديد بداية الآية…';
+      const rows = await fetchSurahTimings(recording.id, sN, getExpectedAyahCount(sN, quran));
+      if (!isSheetStillActive(token, info)) return;
+      listen.disabled = false;
+      const start = rows?.find(row => row.ayah === aN)?.startTime;
+      const end = rows?.find(row => row.ayah === range.last)?.endTime;
+      if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) {
+        sheetFeedback.textContent = navigator.onLine
+          ? 'تعذّر تحديد بداية الآية لهذا التسجيل. جرّب تسجيلًا آخر.'
+          : 'توقيتات هذه السورة غير محفوظة. حمّلها عند الاتصال بالإنترنت.';
+        return;
+      }
+      closeAyahSheet();
+      if (!activeReaderSurah) location.hash = `#quran/${sN}/${aN}`;
+      play(sN, { initialTime: start / 1000, forceRestart: start === 0,
+        practice: range.count > 1 ? { end: end / 1000, count: range.count } : null,
+        reciterId: reciter.id, recordingId: recording.id,
+        intro: sN === 1 && aN === 1 ? '' : `./basmalas/${recording.id}.wav` });
+    };
+    sheetEl.scrollTop = 0;
     syncBookmarkActionUI(sN, aN);
     if (actCopyBtn) actCopyBtn.innerHTML = `${iconSvg('copy')}<span>نسخ الآية</span>`;
     if (actShareBtn) actShareBtn.innerHTML = `${iconSvg('share')}<span>مشاركة الآية</span>`;
@@ -2661,7 +2817,7 @@ function bindReaderInteractions(fallbackSurah, fallbackAyah = 1, { getExtraOpenM
       return;
     }
     if (ev.key === 'Tab') {
-      const focusables = [...openModal.querySelectorAll('button:not([disabled]), a[href], input, textarea')].filter(
+      const focusables = [...openModal.querySelectorAll('button:not([disabled]), a[href], input, textarea, [tabindex="0"]')].filter(
         el => !el.hidden && !el.closest('[hidden]') && el.offsetParent !== null
       );
       if (!focusables.length) return;
@@ -2790,6 +2946,7 @@ function showSurah(n, target) {
         <button type="button" class="qr-btn qr-audio-ctrl" id="qr-mode-repeat" aria-pressed="${quranPlaybackMode === 'repeat'}">تكرار السورة</button>
         <button type="button" class="qr-btn qr-audio-ctrl" id="qr-mode-continuous" aria-pressed="${quranPlaybackMode === 'continuous'}">تشغيل متواصل</button>
         <button type="button" class="qr-btn qr-audio-ctrl" id="qr-mode-highlight" aria-pressed="${ayahHighlightEnabled}">تظليل الآيات</button>
+        <button type="button" class="qr-btn qr-audio-ctrl" id="qr-follow-pages" aria-pressed="${followQuranPages}">تقليب الصفحات تلقائيًا</button>
       </div>
     </div>
     <div class="qi-bm-error" id="qr-listen-error" role="alert" hidden></div>
@@ -2854,6 +3011,13 @@ function showSurah(n, target) {
     saveQuranPlaybackMode(quranPlaybackMode);
     syncModeButtons();
   });
+  $('#qr-follow-pages')?.addEventListener('click', event => {
+    followQuranPages = !followQuranPages;
+    try { localStorage.setItem('quran-follow-pages', String(followQuranPages)); } catch {}
+    event.currentTarget.setAttribute('aria-pressed', String(followQuranPages));
+    syncAyahHighlight();
+    followCurrentAyah();
+  });
   $('#qr-mode-highlight')?.addEventListener('click', () => {
     ayahHighlightEnabled = !ayahHighlightEnabled;
     saveAyahHighlightEnabled(ayahHighlightEnabled);
@@ -2864,7 +3028,16 @@ function showSurah(n, target) {
   syncReaderListenUI();
   syncAyahHighlight();
 
+  const refreshDownloads = () => {
+    const reciter = getReciterById(activeReciterPref.reciterId);
+    const recording = getRecordingForReciter(reciter, activeReciterPref.recordingId);
+    document.querySelectorAll('[data-download-surah]').forEach(btn => {
+      bindSurahDownload(btn, reciter, recording);
+    });
+  };
+  refreshDownloads();
   const syncReaderReciterUI = () => {
+    refreshDownloads();
     const r = getReciterById(activeReciterPref.reciterId);
     const rec = getRecordingForReciter(r, activeReciterPref.recordingId);
     if (reciterBtnLabel) reciterBtnLabel.textContent = r.shortName;
@@ -3049,10 +3222,12 @@ function showSurah(n, target) {
     if (reciterSheet && !reciterSheet.hidden) drawReciterList();
   };
   window.addEventListener('storage', onStorageSync);
+  for (const event of ['online', 'offline', 'surah-download-change']) window.addEventListener(event, refreshDownloads);
 
   cleanupReaderObservers = () => {
     activeReaderSurah = null;
     window.removeEventListener('storage', onStorageSync);
+    for (const event of ['online', 'offline', 'surah-download-change']) window.removeEventListener(event, refreshDownloads);
     closeReciterSheet({ restoreFocus: false });
     window.__openReciterSheetNotice = null;
     cleanupCommon();
@@ -3081,7 +3256,59 @@ function showSurah(n, target) {
     }
   }
 }
-function play(number, { initialTime = 0, forceRestart = false, reciterId = null, recordingId = null } = {}) {
+async function bindSurahDownload(btn, reciter, recording) {
+  const surah = Number(btn.dataset.downloadSurah);
+  const url = buildSurahAudioUrl(recording, surah);
+  const timing = timingUrl(recording.id, surah);
+  const status = btn.nextElementSibling;
+  const current = () => btn.isConnected && btn.dataset.source === url;
+  btn.dataset.source = url;
+  btn.hidden = true;
+  btn.onclick = null;
+  status.textContent = '';
+  if (!url || !window.caches || !navigator.serviceWorker) return;
+  try {
+    const cache = await caches.open(reciterCacheName);
+    const saved = await cache.match(url);
+    const synced = saved && await cache.match(timing);
+    if (!current()) return;
+    btn.hidden = false;
+    const busy = pendingDownloads.has(url);
+    btn.disabled = busy || (!saved && !navigator.onLine);
+    btn.textContent = busy ? 'جارٍ التحميل…' : saved ? 'إزالة التحميل' : navigator.onLine ? 'تحميل السورة بدون إنترنت' : 'السورة غير محمّلة';
+    status.textContent = saved ? (synced ? 'محفوظة مع توقيتات الآيات' : 'الصوت محفوظ بدون توقيتات') : reciter.shortName;
+    if (busy) {
+      try { await pendingDownloads.get(url); } catch {}
+      if (current()) bindSurahDownload(btn, reciter, recording);
+      return;
+    }
+    btn.onclick = async () => {
+      if (!current() || pendingDownloads.has(url)) return;
+      if (saved && !confirm('إزالة تحميل ' + quran[surah-1].name + ' بصوت ' + reciter.shortName + ' من الجهاز؟')) return;
+      btn.disabled = true;
+      btn.textContent = saved ? 'جارٍ الإزالة…' : 'جارٍ التحميل…';
+      const task = async () => {
+        if (saved) return Promise.all([cache.delete(url), cache.delete(timing)]);
+        return saveSurah(cache, recording, surah, getExpectedAyahCount(surah, quran));
+      };
+      const job = task();
+      let error = '';
+      try { await job; } catch (e) {
+        error = e.name === 'QuotaExceededError' ? 'مساحة الجهاز غير كافية' : 'تعذّر إكمال العملية. تحقق من الاتصال وحاول مجددًا.';
+      } finally {
+        for (const el of document.querySelectorAll('[data-download-surah]')) {
+          if (el.dataset.source !== url) continue;
+          await bindSurahDownload(el, reciter, recording);
+          if (error && el.dataset.source === url) el.nextElementSibling.textContent = error;
+        }
+      }
+    };
+  } catch {
+    if (current()) status.textContent = 'التخزين غير متاح في هذا المتصفح';
+  }
+}
+
+function play(number, { initialTime = 0, forceRestart = false, reciterId = null, recordingId = null, intro = '', practice = null } = {}) {
   if (reciterId && recordingId) {
     activeReciterPref = { reciterId, recordingId };
     saveReciterPreference(reciterId, recordingId);
@@ -3098,7 +3325,7 @@ function play(number, { initialTime = 0, forceRestart = false, reciterId = null,
     }
     return;
   }
-  playTrack(url, `${quran[number - 1].name} (${recording.label})`, reciter.name, { initialTime, forceRestart });
+  playTrack(url, `${quran[number - 1].name} (${recording.label})`, reciter.name, { initialTime, forceRestart, intro, practice });
 }
 
 document.addEventListener('click', event => {
@@ -3499,6 +3726,7 @@ function mountOfflineMediaCenter(container) {
         <small class="oc-current-file" id="oc-current-file" hidden></small>
       </div>
       <div class="oc-actions">
+        <a class="oc-btn-secondary" href="#quran/downloads">${iconSvg('mushaf')} مكتبة تحميل القراء</a>
         <button id="download-offline-media" class="oc-btn-primary" type="button" disabled>${iconSvg('download')}<span id="oc-download-label">تحميل جميع الملفات</span></button>
         <button id="verify-offline-media" class="oc-btn-secondary" type="button" hidden>${iconSvg('refresh')}<span id="oc-verify-label">التحقق من الملفات</span></button>
       </div>
