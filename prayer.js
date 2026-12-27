@@ -62,6 +62,32 @@ export function dailySchedule(now, zone, lat, lon, offset=0) {
   const hijri=format('ar-EG-u-ca-islamic-umalqura',{year:'numeric',month:'long',day:'numeric'});
   return {day,hijri,times,next,tomorrow,at};
 }
+function skyline() {
+  const tower = (x,y)=>`<g transform="translate(${x} ${y})"><path d="M-6 170V45l-4-7h5V23l-2-4L0 0l7 19-2 4v15h5l-4 7v125Z"/><path stroke="#c9a354" d="M-9 38H9M0 0v-7M-6 20H6"/><path fill="#e9bd64" d="M-1 34v-7h2v7z"/></g>`;
+  return `<svg class="pt-sky" aria-hidden="true" viewBox="0 0 460 184">
+    <defs><radialGradient id="pt-glow"><stop stop-color="#e0b85d" stop-opacity=".51"/><stop offset="1" stop-color="#caaa51" stop-opacity="0"/></radialGradient></defs>
+    <circle cx="166" cy="140" r="150" fill="url(#pt-glow)"/>
+    <g fill="#fce098"><path d="M93 22a22 22 0 1 0 26 29A22 22 0 0 1 93 22Z"/>
+    ${[ [25,72],[134,27],[218,48],[294,22],[347,86],[85,95],[264,70],[383,43] ].map(([x,y])=>`<path transform="translate(${x} ${y})" d="M0-5 1-1 4 0 1 1 0 5-1 1-4 0-1-1Z"/>`).join('')}</g>
+    <path fill="#225443" d="M0 118l56 21 50-10 54 21 67-27 67 19 48-35 70 42 48-5v50H0Z"/>
+    <g fill="#103d34">${tower(60,41)}${tower(249,57)}${tower(324,88)}
+    <path d="M0 141h32q-2-17 17-23 17 7 18 23h19q0-25 28-35 28 10 28 35h48q4-23 31-29 21 9 23 29h27q2-18 17-22 19 8 19 22h25v43H0Z"/></g>
+    <g fill="#082f28"><path d="M0 162h72v-18h33v-24h14c-14-38 31-47 47-65 16 18 61 27 47 65h12v24h39v18h60v22H0Z"/>
+    <path d="M166 56V41m-50 79h100m-111 5h120" stroke="#d3ab57" stroke-width="1.5"/>
+    <path fill="#eac677" d="M165 34a6 6 0 1 0 7 7 6 6 0 0 1-7-7"/>
+    ${Array.from({length:7},(_,i)=>`<path fill="#e2bf70" opacity=".78" transform="translate(${116+i*16} 136)" d="M0 18V6Q0 2 3 0Q6 2 6 6V18Z"/>`).join('')}</g></svg>`;
+}
+function symbol(i) {
+  const paths=[
+    'M3 17h18M6 21h12M7 14a5 5 0 0 1 10 0M12 3v4M4 7l2 2m14-2-2 2',
+    'M2 18h20M5 21h14M6 15a6 6 0 0 1 12 0M12 7V1m-3 3 3-3 3 3M2 9l2 2m18-2-2 2',
+    'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0ZM12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2',
+    'M3 19h18M2 15h20M6 12a6 6 0 0 1 12 0M12 1v2M3 5l2 2m16-2-2 2',
+    'M2 18h20M6 21h12M6 15a6 6 0 0 1 12 0M12 1v6M9 4l3 3 3-3M2 9l2 2m18-2-2 2',
+    'M20 15a9 9 0 0 1-11-12 9.5 9.5 0 1 0 11 12ZM17 2v6m-3-3h6'
+  ];
+  return `<svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[i]}"/></svg>`;
+}
 function scheduleHTML(offset,home) {
   const device=place==='device';
   const [lat,lon]=device?devicePosition:cities[place];
@@ -69,13 +95,21 @@ function scheduleHTML(offset,home) {
   const clock=new Intl.DateTimeFormat('ar-EG',{timeZone:zone,hour:'numeric',minute:'2-digit'});
   const {day,hijri,times,next,tomorrow,at}=dailySchedule(new Date(),zone,lat,lon,offset);
   const upcoming=!offset && Number.isFinite(at);
+  const remaining=Math.max(0,Math.ceil((at-Date.now())/60000));
+  const countdown=[Math.floor(remaining/60),remaining%60].map(x=>x.toLocaleString('ar-EG',{minimumIntegerDigits:2})).join(':');
   return `<article class="pt-card">
-    <div class="pt-heading"><div><h2>${hijri}</h2><span>${day}</span></div>
-    <div class="pt-location">${device?'موقعي الحالي':place}${home?'<a href="#prayer">مواقيت الصلاة ←</a>':''}</div></div>
-    <div class="pt-grid">${times.map((time,i)=>`<div class="${upcoming && !tomorrow && next===i?'pt-active':''}"><span>${labels[i]}</span><strong>${Number.isFinite(time)?clock.format(time):'غير متاح'}</strong></div>`).join('')}</div>
-    ${upcoming?`<p>الصلاة القادمة · ${labels[next]} ${tomorrow?'غدًا ':''}${clock.format(at)}</p>`:''}
-    ${home?'':'<small>المواقيت محسوبة بالطريقة المصرية والعصر بظلّ المثل، وقد تختلف دقائق عن تقويم المسجد. التاريخ الهجري حسب تقويم أم القرى وقد يختلف عن الرؤية المحلية.</small>'}
+    <div class="pt-heading">
+      ${skyline()}
+      <div class="pt-info">
+        <span class="pt-location">${device?'موقعي الحالي':place} · ${upcoming?'الصلاة القادمة':'مواقيت الصلاة'}</span>
+        ${upcoming?`<div class="pt-next"><strong>${labels[next]}${tomorrow?' غدًا':''}</strong> ${clock.format(at)}</div><div class="pt-left">الوقت المتبقي <bdi dir="ltr">${countdown}</bdi></div>`:''}
+        <div class="pt-date"><b>${hijri}</b><span>${day}</span></div>
+      </div>
+    </div>
+    <div class="pt-grid">${times.map((time,i)=>`<div class="${upcoming && !tomorrow && next===i?'pt-active':''}">${symbol(i)}<span>${labels[i]}</span><strong>${Number.isFinite(time)?clock.format(time):'غير متاح'}</strong></div>`).join('')}</div>
+    ${home?'<a href="#prayer">كل المواقيت وتغيير المدينة ←</a>':'<small>الحساب بالطريقة المصرية والعصر بظلّ المثل. قد تختلف المواقيت دقائق عن تقويم المسجد، وتاريخ أم القرى عن الرؤية المحلية.</small>'}
   </article>`;
+
 }
 function watchSchedule(el,draw) {
   draw();
@@ -88,14 +122,20 @@ function watchSchedule(el,draw) {
 }
 export function bindDailyPrayer() {
   const el=document.querySelector('#daily-prayer');
-  if(el) watchSchedule(el,()=>{el.innerHTML=scheduleHTML(0,true);});
+  if(el) watchSchedule(el,()=>{
+    const html=scheduleHTML(0,true);
+    if (el.dataset.minute!==String(Math.floor(Date.now()/60000))) {
+      el.innerHTML=html;
+      el.dataset.minute=String(Math.floor(Date.now()/60000));
+    }
+  });
 }
 export function prayerView() {
-  return `<section class="prayers"><div class="page-heading"><h1>مواقيت الصلاة</h1></div>
+  return `<section class="prayers"><div class="pt-title"><h1>مواقيت الصلاة</h1>
     <div class="place-controls"><label>المدينة <select id="city">${Object.keys(cities).map(name => '<option>'+name+'</option>').join('')}<option value="device" hidden>موقعي الحالي</option></select></label>
-    <button class="secondary" id="locate">استخدام موقعي الحالي</button></div>
+    <button class="secondary" id="locate">تحديد موقعي</button></div></div>
     <p id="geo-status" role="status"></p>
-    <div class="pt-nav"><button data-step="-1">اليوم السابق</button><button data-step="0">اليوم</button><button data-step="1">اليوم التالي</button></div>
+    <div class="pt-nav"><button data-step="-1">→ السابق</button><button data-step="0">اليوم</button><button data-step="1">التالي ←</button></div>
     <div id="schedule"></div></section>`;
 }
 export function bindPrayer() {
