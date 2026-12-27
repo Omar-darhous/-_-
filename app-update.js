@@ -371,6 +371,17 @@ async function setWaitingWorker(worker, { force = false } = {}) {
     updateApproved = false;
   }
   waitingVersion = ver;
+  if(ver && 'Notification' in window && Notification.permission==='granted') {
+    try {
+      if(localStorage.getItem('sadaqa-update-notified')!==ver && registrationRef?.showNotification){
+        await registrationRef.showNotification('تحديث جديد لموقع صدقة جارية',{
+          body:'افتح الموقع واضغط تحديث الآن لتطبيق النسخة الجديدة.',
+          lang:'ar',dir:'rtl',tag:'site-update',icon:'./icon-192.png',data:{route:'update'}
+        });
+        localStorage.setItem('sadaqa-update-notified',ver);
+      }
+    } catch {}
+  }
   showUpdateAvailable({ force });
 }
 
@@ -452,6 +463,9 @@ export function initAppUpdater() {
 
   if (!('serviceWorker' in navigator) || !window.isSecureContext) return;
 
+  navigator.serviceWorker.addEventListener('message',event=>{
+    if(event.data?.type==='show-update')checkForAppUpdate({manual:true});
+  });
   hadController = Boolean(navigator.serviceWorker.controller);
 
   if (typeof BroadcastChannel !== 'undefined') {
@@ -512,6 +526,7 @@ export function initAppUpdater() {
         if (!document.hidden && navigator.onLine) checkForAppUpdate({ manual: false });
       };
       autoCheck();
+      setInterval(autoCheck,15*60*1000);
       document.addEventListener('visibilitychange', autoCheck);
       window.addEventListener('pageshow', autoCheck);
       window.addEventListener('online', autoCheck);

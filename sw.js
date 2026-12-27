@@ -51,7 +51,7 @@ const assets = [
   'quran-reciters.js',
   'quran-listening.js',
   'quran-timing.js',
-  'quran-downloads.js', 'devotions.js', 'devotions.css', 'hisn.js', 'devotion-tracks.js', 'devotion-audio.js', 'tasbih.js', 'tasbih.css',
+  'quran-downloads.js', 'devotions.js', 'devotions.css', 'hisn.js', 'devotion-tracks.js', 'devotion-audio.js', 'tasbih.js', 'tasbih.css', 'prayer-alerts.js', 'adhan-fajr.mp3', 'adhan-regular.mp3', 'iftar.wav', 'eid-takbir.mp3', 'invocations.js',
   'manifest-builder.js',
   'install.js',
   'manifest-fallback.webmanifest',
@@ -261,6 +261,10 @@ self.addEventListener('fetch', event => {
     return;
   }
 
+  if (canonicalUrl === scope + 'eid-takbir.mp3' || canonicalUrl === scope + 'iftar.wav' || canonicalUrl === scope + 'adhan-fajr.mp3' || canonicalUrl === scope + 'adhan-regular.mp3') {
+    event.respondWith(serveCachedMedia(event.request, canonicalUrl, canonicalUrl.endsWith('.wav')?'audio/wav':'audio/mpeg', shell));
+    return;
+  }
   if (knownMedia.has(canonicalUrl)) {
     event.respondWith(serveCachedMedia(event.request, canonicalUrl, knownMedia.get(canonicalUrl)));
     return;
@@ -316,4 +320,27 @@ self.addEventListener('fetch', event => {
       caches.open(shell).then(async cache => (await cache.match(indexUrl)) || fetch(event.request))
     );
   }
+});
+
+self.addEventListener('notificationclick', event => {
+  if (event.notification.data?.route==='update') {
+    event.notification.close();
+    event.waitUntil((async()=>{
+      const windows=await self.clients.matchAll({type:'window'});
+      const win=windows.find(c=>c.url.startsWith(scope));
+      if(!win)return self.clients.openWindow(scope);
+      await win.focus();
+      win.postMessage({type:'show-update'});
+    })());
+    return;
+  }
+  if (event.notification.data?.route !== 'prayer') return;
+  event.notification.close();
+  event.waitUntil((async()=>{
+    const tabs=await self.clients.matchAll({type:'window'});
+    const tab=tabs.find(client=>client.url.startsWith(scope));
+    if (!tab) return self.clients.openWindow(scope+'#prayer');
+    await tab.focus();
+    tab.postMessage({type:'open-prayer'});
+  })());
 });

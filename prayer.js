@@ -46,6 +46,15 @@ try {
   if (Object.hasOwn(cities,stored)) place=stored;
 } catch {}
 let devicePosition;
+try {
+  if(place==='القاهرة' && localStorage.getItem('prayer-city')==='device') {
+    const last=JSON.parse(localStorage.getItem('prayer-position'));
+    if(Array.isArray(last) && last.length===2 && last.every(Number.isFinite)) {
+      devicePosition=last;
+      place='device';
+    }
+  }
+} catch {}
 let request = 0;
 const labels = ['الفجر','الشروق','الظهر','العصر','المغرب','العشاء'];
 export function dailySchedule(now, zone, lat, lon, offset=0) {
@@ -88,10 +97,14 @@ function symbol(i) {
   ];
   return `<svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[i]}"/></svg>`;
 }
-function scheduleHTML(offset,home) {
+export function prayerLocation() {
   const device=place==='device';
   const [lat,lon]=device?devicePosition:cities[place];
   const zone=device?Intl.DateTimeFormat().resolvedOptions().timeZone:'Africa/Cairo';
+  return {lat,lon,zone,device,name:device?'موقعي الحالي':place};
+}
+function scheduleHTML(offset,home) {
+  const {lat,lon,zone,name}=prayerLocation();
   const clock=new Intl.DateTimeFormat('ar-EG',{timeZone:zone,hour:'numeric',minute:'2-digit'});
   const {day,hijri,times,next,tomorrow,at}=dailySchedule(new Date(),zone,lat,lon,offset);
   const upcoming=!offset && Number.isFinite(at);
@@ -101,7 +114,7 @@ function scheduleHTML(offset,home) {
     <div class="pt-heading">
       ${skyline()}
       <div class="pt-info">
-        <span class="pt-location">${device?'موقعي الحالي':place} · ${upcoming?'الصلاة القادمة':'مواقيت الصلاة'}</span>
+        <span class="pt-location">${name} · ${upcoming?'الصلاة القادمة':'مواقيت الصلاة'}</span>
         ${upcoming?`<div class="pt-next"><strong>${labels[next]}${tomorrow?' غدًا':''}</strong> ${clock.format(at)}</div><div class="pt-left">الوقت المتبقي <bdi dir="ltr">${countdown}</bdi></div>`:''}
         <div class="pt-date"><b>${hijri}</b><span>${day}</span></div>
       </div>
@@ -158,7 +171,8 @@ export function bindPrayer() {
     request++;
     place=city.value;
     status.textContent='';
-    try { localStorage.setItem('prayer-city',place); } catch { status.textContent='تعذّر حفظ المدينة على هذا الجهاز.'; }
+    try { localStorage.setItem('prayer-city',place);localStorage.removeItem('prayer-position'); } catch { status.textContent='تعذّر حفظ المدينة على هذا الجهاز.'; }
+    window.dispatchEvent(new Event('prayer-location'));
     draw();
   };
   document.querySelector('#locate').onclick = () => {
@@ -168,6 +182,13 @@ export function bindPrayer() {
     navigator.geolocation.getCurrentPosition(({coords}) => {
       if (!city.isConnected || id !== request) return;
       devicePosition=[coords.latitude,coords.longitude]; place='device'; city.value=place;
+      try {
+        if(navigator.userAgent.includes('SadaqaAndroid/1')) {
+          localStorage.setItem('prayer-position',JSON.stringify(devicePosition));
+          localStorage.setItem('prayer-city','device');
+        }
+      } catch {}
+      window.dispatchEvent(new Event('prayer-location'));
       status.textContent='تُعرض المواقيت بالمنطقة الزمنية المضبوطة على جهازك.'; draw();
     }, () => { if(city.isConnected && id===request) status.textContent='تعذّر تحديد موقعك. يمكنك اختيار المدينة يدويًا.'; }, {timeout:12000,maximumAge:300000});
   };

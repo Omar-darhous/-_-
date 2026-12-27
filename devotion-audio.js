@@ -110,6 +110,11 @@ export async function toggleBatch() {
 }
 
 export async function initDownloads() {
+  if(navigator.userAgent.includes('SadaqaAndroid/1')) {
+    saved=new Set(files);
+    refreshAudio();
+    return;
+  }
   try {
     const storage = await cache();
     const keys = new Set((await storage.keys()).map(r=>r.url));

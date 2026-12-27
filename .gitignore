@@ -3,3 +3,5 @@ dist/
 *.zip
 /audio-review/
 /dev-tools/family-sync-preview.*
+
+/android/out/

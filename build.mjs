@@ -46,7 +46,7 @@ if (existingFallbacks !== heroFallbacksContent) {
 }
 
 await mkdir('dist', { recursive: true });
-const mediaFiles = ['grandfather-waqiah.m4a', 'grandfather-saffat.m4a', 'grandfather-ramadan.mp4', 'grandfather-recitation.mp3', 'grandfather-dua.mp3', 'grandfather-naml.mp3'];
+const mediaFiles = ['ibtihal-tobar.mp3','ibtihal-ramadan.mp3','ibtihal-qadr.mp3','ibtihal-husseini.mp3','ibtihal-toukhi.mp3','ibtihal-basatini.mp3','dua-budair.mp3','dua-huthaify.mp3','dua-sudais.mp3','grandfather-waqiah.m4a', 'grandfather-saffat.m4a', 'grandfather-ramadan.mp4', 'grandfather-recitation.mp3', 'grandfather-dua.mp3', 'grandfather-naml.mp3'];
 const appIconFiles = [
   'icon-classic-16.png', 'icon-classic-32.png', 'icon-classic-48.png', 'icon-classic-180.png', 'icon-classic-192.png', 'icon-classic-512.png',
   'icon-classic-maskable-192.png', 'icon-classic-maskable-512.png',
@@ -55,7 +55,7 @@ const appIconFiles = [
 ];
 const shellFiles = ['family-sync.js', 'family-ayah-timings.js', 'basmala.wav', 'index.html', 'design-system.css', 'style.css', 'nav.css', 'hero.css', 'memorial.css', 'media-cards.css', 'player.css', 'recitations.css', 'ramadan-video.css', 'offline-center.css', 'feature-cards.css', 'verse-section.css', 'footer.css', 'quran-index.css', 'quran-reader.css', 'update-toast.css', 'home-verses.js', 'hero-fallbacks.js', 'app-icons.js', 'app-update.js', 'quran-index.js', 'quran-reader.js', 'quran-bookmarks.js', 'quran-reciters.js', 'quran-listening.js', 'quran-timing.js', 'manifest-builder.js', 'app.js', 'audio-player.js', 'recitation-progress.js', 'recitation-share.js', 'ramadan-video.js', 'ramadan-share.js', 'data.js', 'icon.svg', 'icons.js', 'prayer.js', 'extra-azkar.js', 'offline-media.js', 'season.js', 'season-overrides.js', 'nav.js', QURAN_DATASET_FILE, 'quran-uthmani-tanzil-v1.1-marks.LICENSE.txt', 'install.js', 'sw.js', 'icon-180.png', 'icon-192.png', 'icon-512.png', ...appIconFiles, 'hero-classic.webp', 'hero-classic-mobile.webp', 'hero-ramadan.webp', 'hero-ramadan-mobile.webp', 'hero-last-ten-nights.webp', 'hero-last-ten-nights-mobile.webp', 'hero-eid-al-fitr.webp', 'hero-eid-al-fitr-mobile.webp', 'recitations-card.webp', 'ramadan-card.webp', 'ramadan-video-poster.webp'];
 await mkdir('dist/basmalas', { recursive: true });
-shellFiles.push('quran-downloads.js', 'devotions.js', 'devotions.css', 'hisn.js', 'devotion-tracks.js', 'devotion-audio.js', 'tasbih.js', 'tasbih.css');
+shellFiles.push('quran-downloads.js', 'devotions.js', 'devotions.css', 'hisn.js', 'devotion-tracks.js', 'devotion-audio.js', 'tasbih.js', 'tasbih.css', 'prayer-alerts.js', 'adhan-fajr.mp3', 'adhan-regular.mp3', 'iftar.wav', 'eid-takbir.mp3', 'invocations.js');
 for (const reader of QURAN_RECITERS) {
   for (const rec of reader.recordings) shellFiles.push(`basmalas/${rec.id}.wav`);
 }

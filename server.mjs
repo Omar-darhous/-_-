@@ -10,8 +10,9 @@ import { QURAN_RECITERS } from './quran-reciters.js';
 
 const root = process.env.SERVE_DIR ? path.resolve(process.cwd(), process.env.SERVE_DIR) : process.cwd();
 const allowed = new Set([
+  'ibtihal-tobar.mp3','ibtihal-ramadan.mp3','ibtihal-qadr.mp3','ibtihal-husseini.mp3','ibtihal-toukhi.mp3','ibtihal-basatini.mp3','dua-budair.mp3','dua-huthaify.mp3','dua-sudais.mp3',
   ...devotionFiles,
-  'quran-downloads.js', 'devotions.js', 'devotions.css', 'hisn.js', 'devotion-tracks.js', 'devotion-audio.js', 'tasbih.js', 'tasbih.css',
+  'quran-downloads.js', 'devotions.js', 'devotions.css', 'hisn.js', 'devotion-tracks.js', 'devotion-audio.js', 'tasbih.js', 'tasbih.css', 'prayer-alerts.js', 'adhan-fajr.mp3', 'adhan-regular.mp3', 'iftar.wav', 'eid-takbir.mp3', 'invocations.js',
   ...QURAN_RECITERS.flatMap(r => r.recordings.map(rec => `basmalas/${rec.id}.wav`)),
   'family-sync.js', 'family-ayah-timings.js', 'basmala.wav',
   'grandfather-waqiah.m4a',

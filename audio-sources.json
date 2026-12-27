@@ -1,0 +1,68 @@
+[
+  {
+    "file": "ibtihal-husseini.mp3",
+    "source": "https://archive.org/details/20240308_20240308_0009",
+    "record": "001",
+    "bytes": 5134138,
+    "sha1": "06115d5f7f9b6fc039ac8ffce25bd12a47553e8c"
+  },
+  {
+    "file": "ibtihal-toukhi.mp3",
+    "source": "https://archive.org/details/20230916_20230916_1546",
+    "record": "008",
+    "bytes": 7955363,
+    "sha1": "898617836f38661137a82a5fa988a23f02c0767f"
+  },
+  {
+    "file": "ibtihal-basatini.mp3",
+    "source": "https://archive.org/details/20240309_20240309_1720",
+    "record": "002",
+    "bytes": 4470419,
+    "sha1": "f8a7bd35bfd8e6f8bc343bf5e768f7efd215f2e5"
+  },
+  {
+    "file": "ibtihal-tobar.mp3",
+    "source": "https://archive.org/details/20240310_20240310_1328",
+    "record": "002",
+    "bytes": 11478341,
+    "sha1": "2ff36a10077a228d8ef2eb325877e4da37359e1f"
+  },
+  {
+    "file": "ibtihal-ramadan.mp3",
+    "source": "https://archive.org/details/20230916_20230916_1519",
+    "record": "015",
+    "bytes": 6583209,
+    "sha1": "5469beeb512d43116eb9c7395d78cddde32a258f"
+  },
+  {
+    "file": "ibtihal-qadr.mp3",
+    "source": "https://archive.org/details/20230916_20230916_1519",
+    "record": "023",
+    "bytes": 5719617,
+    "sha1": "10cfa1ba7c328142004edae16d03af7388192ec4"
+  },
+  {
+    "file": "dua-sudais.mp3",
+    "source": "https://archive.org/details/27-1440",
+    "bytes": 17302811,
+    "sha1": "88262c7d3b0e15ad4724ccfd67efd6197abc4585"
+  },
+  {
+    "file": "dua-huthaify.mp3",
+    "source": "https://archive.org/details/h_538",
+    "bytes": 16344192,
+    "sha1": "ee37f4b027d2c3fdef900be1484b05a5c8a8f7c2"
+  },
+  {
+    "file": "dua-budair.mp3",
+    "source": "https://archive.org/details/5-1444_20230327_1700",
+    "bytes": 7526746,
+    "sha1": "4e4d74afcacf92b390848af650972862a35b4313"
+  },
+  {
+    "file": "eid-takbir.mp3",
+    "source": "https://archive.org/details/admin_alexalaw",
+    "bytes": 1109537,
+    "sha1": "d1fbf9730ffb9051706943ef19b786f545b088d4"
+  }
+]

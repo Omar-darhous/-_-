@@ -4188,3 +4188,53 @@ test('prayer calendar rolls at Cairo midnight and uses tomorrow’s fajr after i
   assert.deepEqual(before.times,at('2026-12-27T22:00:00Z',-1).times);
   assert.ok(after.times.every((v,i,a)=>!i||v>a[i-1]));
 });
+
+test('offline prayer alerts honor switches and lead time and exclude sunrise', async()=>{
+  const {dueAlerts}=await import('./prayer-alerts.js');
+  const {dailySchedule}=await import('./prayer.js');
+  const location={zone:'Africa/Cairo',lat:30.0444,lon:31.2357};
+  const settings={enabled:true,lead:10,prayers:[0,1,2,3,4,5]};
+  const {times}=dailySchedule(new Date('2026-12-27T10:00Z'),location.zone,location.lat,location.lon);
+  for(const [i,t] of times.entries()) {
+    const at=dueAlerts(new Date(t+59000),location,settings);
+    const reminder=dueAlerts(new Date(t-600000),location,settings);
+    assert.equal(at.length,i===1?0:1);
+    assert.equal(reminder.length,i===1?0:1);
+    if(i===1) continue;
+    assert.equal(at[0].i,i);
+    assert.equal(reminder[0].lead,10);
+    assert.notEqual(at[0].id,reminder[0].id);
+    assert.deepEqual(dueAlerts(new Date(t),location,{...settings,enabled:false}),[]);
+    assert.deepEqual(dueAlerts(new Date(t),location,{...settings,prayers:[]}),[]);
+    assert.deepEqual(dueAlerts(new Date(t-600000),location,{...settings,lead:0}),[]);
+    assert.deepEqual(dueAlerts(new Date(t+60000),location,settings),[]);
+  }
+});
+
+test('Ramadan cannon is opt-in one minute before Maghrib and independent of audio settings',async()=>{
+  const {dueAlerts,hijriSeason}=await import('./prayer-alerts.js');
+  const {dailySchedule}=await import('./prayer.js');
+  const location={zone:'Africa/Cairo',lat:30.0444,lon:31.2357};
+  const settings={enabled:true,cannon:true,lead:10,prayers:[0]};
+  const at=(d)=>new Date(dailySchedule(new Date(d),location.zone,location.lat,location.lon).times[4]-60000);
+  const t=at('2027-02-19T12:00Z');
+  assert.equal(dueAlerts(t,location,settings)[0].cannon,true);
+  assert.equal(dueAlerts(t,location,{...settings,cannon:false}).length,0);
+  assert.equal(dueAlerts(at('2027-01-02T12:00Z'),location,settings).length,0);
+  assert.equal(dueAlerts(new Date(+t+60000),location,settings).length,0);
+  assert.equal(hijriSeason(new Date('2026-03-21T10:00Z'),location.zone),'eid');
+  assert.equal(hijriSeason(new Date('2026-05-28T10:00Z'),location.zone),'eid');
+});
+
+test('devotional downloads and takbir match the original archive metadata',async()=>{
+  const {createHash}=await import('node:crypto');
+  const {readFile}=await import('node:fs/promises');
+  const tracks=JSON.parse(await readFile('audio-sources.json','utf8'));
+  const ui=await readFile('invocations.js','utf8');
+  for(const {file,bytes,sha1} of tracks){
+    const data=await readFile(file);
+    assert.equal(data.length,bytes);
+    assert.equal(createHash('sha1').update(data).digest('hex'),sha1);
+    assert.ok(ui.includes(file));
+  }
+});
